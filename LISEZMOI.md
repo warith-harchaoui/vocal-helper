@@ -23,6 +23,8 @@
 - **la diarisation** — déterminer qui, parmi plusieurs locuteurs possibles, a dit quel passage, en les étiquetant `S0`, `S1`, ainsi de suite (Nemotron 3 en ONNX par défaut, pyannote / NeMo / sherpa-onnx sur demande) ;
 - **le résumé** — un résumé glissant optionnel, produit par un modèle Ollama local.
 
+Laissez une [⭐️](https://github.com/warith-harchaoui/vocal-helper) sur GitHub si mon aide le mérite.
+
 Votre audio comme vos transcriptions ne partent jamais vers un service tiers : aucune télémétrie, aucun compte, aucun verrouillage propriétaire. Les modes payants hébergés (Gladia ou ElevenLabs Scribe pour les mots, pyannoteAI pour les locuteurs, par l'extra `[cloud]`) existent pour qui les demande par leur nom avec une clé ; sans clé ils sont indisponibles et le routeur n'en choisit jamais un.
 
 Cela compte ici plus que presque partout ailleurs dans la suite. Votre voix, comme celle de toutes les personnes enregistrées, figure parmi les données les plus personnelles qui soient ; une transcription est le compte rendu mot pour mot de ce qui a été dit et par qui. Garder les deux sur votre propre matériel, c'est ce qui rend l'outil sûr à pointer sur une vraie réunion, un entretien, une séance.

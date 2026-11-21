@@ -502,6 +502,7 @@ def _asr_engine_option(func: Callable[..., object]) -> Callable[..., object]:
 
 
 @click.group(
+    epilog="⭐️ on GitHub: https://github.com/warith-harchaoui/vocal-helper",
     context_settings={"help_option_names": ["-h", "--help"], "max_content_width": 100},
 )
 # ``__version__`` is passed explicitly rather than letting click read the

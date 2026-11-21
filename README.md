@@ -25,6 +25,8 @@
 - **diarization** — working out which of possibly several speakers said each part, labelling them `S0`, `S1`, and so on (Nemotron 3 in ONNX by default, pyannote / NeMo / sherpa-onnx on request);
 - **summarisation** — an optional rolling summary (a local Ollama model).
 
+Drop a [⭐️](https://github.com/warith-harchaoui/vocal-helper) on GitHub if my help deserves it.
+
 Your audio and transcripts are never uploaded to a third-party service: no telemetry, no account, no cloud lock-in. The paid hosted modes (Gladia or ElevenLabs Scribe for the words, pyannoteAI for the speakers, through the `[cloud]` extra) exist for whoever asks for them by name with a key; without a key they are unavailable, and the router never picks one.
 
 That matters more here than almost anywhere else in the suite. Your voice, and everyone else's on the recording, is among the most personal data there is, and a transcript is a verbatim record of what was said and by whom. Keeping both on your own hardware is what makes this tool safe to point at a real meeting, interview, or therapy session.
