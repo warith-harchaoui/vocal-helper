@@ -83,7 +83,13 @@ dependencies = [
     # better (0.122) and stays an EXTRA because it pulls PyTorch: a 30 % relative
     # quality gain is worth asking for deliberately, not worth imposing half a
     # gigabyte on everyone who installs this to read one meeting.
-    "sherpa-onnx>=1.13",
+    #
+    # It also runs the live default transcriber, Nemotron 3.5 ASR streaming
+    # (vocal_helper/nemotron_stream.py). The floor is the version its live WER
+    # was measured on (studies/asr_sherpa_candidates.py, 2.0.1): 1.13 loads the
+    # same export but reads differently, and a default is only as good as the
+    # build it was measured on. The Rust twin's parity test runs 2.0.3.
+    "sherpa-onnx>=2.0.1",
     # And onnxruntime, by exactly the same argument one paragraph up. Since the
     # measurement campaign of 2026-11 the DEFAULT free local diarizer, offline and
     # live both, is Nemotron through its ONNX graph: diarization error 0.090 in

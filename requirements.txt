@@ -39,7 +39,7 @@ pywhispercpp>=1.5
 # diarization", and a bare install used to do only the first half. sherpa-onnx is
 # torch-free and light, so it is the one that ships by default; pyannote.audio is
 # better (0.122 against 0.174) and stays behind `[pyannote]` because it pulls torch.
-sherpa-onnx>=1.13
+sherpa-onnx>=2.0.1
 # Et onnxruntime par le meme argument : Nemotron, le diariseur gratuit local
 # par defaut dans les deux modes, tourne par son graphe ONNX. Un moteur par
 # defaut dont le runtime serait optionnel n'est pas un defaut.

@@ -98,6 +98,7 @@ Warith HARCHAOUI , https://linkedin.com/in/warith-harchaoui
 from __future__ import annotations
 
 import asyncio
+import logging
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal, cast
@@ -106,6 +107,8 @@ import numpy as np
 from numpy.typing import NDArray
 
 from vocal_helper.types import DiarizedSegment, VoicedSegment
+
+logger = logging.getLogger(__name__)
 
 #: Cosine distance below which a streaming segment joins an existing speaker.
 #:
@@ -1264,9 +1267,7 @@ class _SherpaEmbedder:
                 # Losing a window costs a share of the audio; losing the call costs
                 # the whole voiceprint. Pool what worked, and say what did not, so
                 # the next reader is not left guessing why a vector looks thin.
-                import os_helper as osh  # local, matching this module's style
-
-                osh.warning(
+                logger.warning(
                     f"  embed: window {lo / float(sr):.0f}-{hi / float(sr):.0f}s "
                     f"failed ({exc}); pooling the rest"
                 )
@@ -1588,9 +1589,7 @@ class OfflineDiarStage:
                 # A backend that takes no hints (NeMo Sortformer fixes its own speaker
                 # slots) must still work rather than fail on an argument it never had.
                 if any(v is not None for v in hints.values()):
-                    import os_helper as osh  # local, matching this module's style
-
-                    osh.warning(f"  diar: backend {self.backend!r} ignores speaker-count hints")
+                    logger.warning(f"  diar: backend {self.backend!r} ignores speaker-count hints")
                 return self._backend_obj.diarize(pcm, sr)
         return self._diarize_long(pcm, sr)
 
@@ -1710,9 +1709,7 @@ class OfflineDiarStage:
                     # must not pass in silence: the more a speaker talks the more
                     # audio gets concatenated, so the likeliest victim is the
                     # dominant voice — the opposite of a harmless failure.
-                    import os_helper as osh  # local, matching this module's style
-
-                    osh.warning(
+                    logger.warning(
                         f"  diar: no embedding for {spk} over "
                         f"{cat.shape[0] / float(sr):.0f}s ({exc}); its turns are dropped"
                     )
@@ -2167,9 +2164,7 @@ class _PyannoteOfflineDiar:
                 "no",
             )
             if fallback is not None and fallback.exists() and allowed:
-                import os_helper as osh  # local, matching this module's style
-
-                osh.warning(
+                logger.warning(
                     f"pyannote {self.checkpoint} is absent and VOH_ALLOW_PYANNOTE_FALLBACK "
                     "is set: using 3.1. Same median error rate, a threefold worse worst "
                     "case (0.474 against 0.149). This run is NOT community-1."

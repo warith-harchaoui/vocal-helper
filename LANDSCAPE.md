@@ -27,6 +27,30 @@ diart's easy case, and the literature consistently reports it as *less* accurate
 clustering-based pipelines on harder multi-speaker material. Read it as "fastest to a usable
 label", not "most accurate".
 
+## Transcription, 2026-11: public benchmarks against ours
+
+Public leaderboards rank models on read speech with the language **given**. Here the language is
+discovered and the speech is meetings, overlapping voices and television, so each public
+candidate was re-measured on our corpora (`studies/asr_sherpa_candidates.py`,
+`studies/asr_rumble_flash.py`). Paired WER difference against the Nemotron 3.5 CTC head (the
+previous default), same files, 95 % interval from resampling the files.
+
+| model | public French WER | ours, offline (100 files) | ours, live (24 files) | decision |
+|---|---|---|---|---|
+| Nemotron 3.5 ASR streaming 0.6B | 9.41 (Open ASR), 9.03 FLEURS at 1.12 s | +0.002 [−0.033, +0.039] | **−0.031 [−0.051, −0.008]**, delay 1.1 s vs 3.8 s | **live default** |
+| parakeet-tdt-0.6b-v3 | 5.40 (Open ASR) | +0.037 [+0.021, +0.061]; overlapping voices +0.342 | +0.102 [+0.020, +0.182] | rejected |
+| Rumble-2-Flash 0.5B | 7.21 (Open ASR) | +0.022 [−0.036, +0.082], 2.3–4.6× slower, needs torch | −0.035 [−0.074, −0.004], but not real time here | not now |
+
+parakeet-v3 shows how far apart the two settings are: second-best of the three in public, best of
+all on our read speech (Common Voice French 0.119 against 0.266), and it erases most of a window
+where two voices and two languages cross. On the paid side the public ranking is the
+Artificial Analysis speech-to-text leaderboard: ElevenLabs Scribe v3 at AA-WER 1.95, Scribe v2
+2.18, Gladia solaria-3 3.23, solaria-1 4.07. Scribe's default moved to v3 accordingly.
+
+Sources: Open ASR Leaderboard v1.17.0 (2026-11-26, multilingual track); model cards of
+`nvidia/nemotron-3.5-asr-streaming-0.6b`, `nvidia/parakeet-tdt-0.6b-v3`, `Reson8/Rumble-2-Flash`;
+Artificial Analysis speech-to-text leaderboard (read in 2026-11).
+
 ## At a glance
 
 <!-- TABLE:START -->

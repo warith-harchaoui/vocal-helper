@@ -29,10 +29,13 @@ under ``~/.cache/ai-helpers/models/`` (override with ``VOCAL_HELPER_MODEL_DIR``)
 from __future__ import annotations
 
 import hashlib
+import logging
 import os
 from dataclasses import dataclass, field
 
 import os_helper as osh
+
+logger = logging.getLogger(__name__)
 
 # Default mirror on the user's own infrastructure, shared across every
 # ai-helper. Runtime downloads prefer this so there is no third-party (and
@@ -139,7 +142,7 @@ def _verify(path: str, sha256: str) -> bool:
             h.update(block)
     ok = h.hexdigest() == sha256
     if not ok:
-        osh.warning(f"models: checksum mismatch for {os.path.basename(path)}")
+        logger.warning(f"models: checksum mismatch for {os.path.basename(path)}")
     return ok
 
 
@@ -162,11 +165,11 @@ def ensure_model(name: str, *, allow_noncommercial: bool = False) -> str | None:
     """
     spec = REGISTRY.get(name)
     if spec is None:
-        osh.warning(f"models: unknown model {name!r}")
+        logger.warning(f"models: unknown model {name!r}")
         return None
 
     if spec.license not in _PERMISSIVE_LICENSES and not allow_noncommercial:
-        osh.warning(
+        logger.warning(
             f"models: {name!r} is '{spec.license}' — pass allow_noncommercial=True to use it"
         )
         return None
@@ -179,15 +182,15 @@ def ensure_model(name: str, *, allow_noncommercial: bool = False) -> str | None:
     sources = [_base_url() + spec.filename, *spec.upstreams]
     for url in sources:
         try:
-            osh.info(f"models: fetching {name} from {url}")
+            logger.info(f"models: fetching {name} from {url}")
             osh.download_file(url, dest)
             if _verify(dest, spec.sha256):
                 return dest
         except Exception as exc:  # noqa: BLE001 — try the next source, never crash the pipeline
-            osh.warning(f"models: source failed ({url}): {exc}")
+            logger.warning(f"models: source failed ({url}): {exc}")
             continue
 
-    osh.warning(
+    logger.warning(
         f"models: could not obtain {name!r} from any source — the caller must degrade gracefully"
     )
     return None

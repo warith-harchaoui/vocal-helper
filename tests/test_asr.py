@@ -96,12 +96,12 @@ def test_whisper_construction_contract() -> None:
 
 
 def test_pipeline_wiring_defaults() -> None:
-    """Offline defaults to batched ASR; streaming defaults to warm-up; config wins."""
+    """Offline defaults to batched ASR; live to the streaming model, warmed up; config wins."""
     import vocal_helper as voh
 
     src = lambda: iter(())  # noqa: E731 — never run, just to construct.
     online = voh.Pipeline(source=src)
-    assert type(online._asr).__name__ == "NemotronAsrStage"
+    assert type(online._asr).__name__ == "NemotronStreamStage"
     assert online._asr.batch is False
     assert online._asr.warmup is True
     online = voh.Pipeline(source=src, config=voh.PipelineConfig(asr={"language": "en"}))

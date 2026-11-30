@@ -326,17 +326,19 @@ def test_pipeline_picks_the_engine_by_name(asr_graph: Path) -> None:
             True,
             "nemotron",
         ),
-        ({}, False, "nemotron"),
+        ({}, False, "nemotron-stream"),
+        ({"language": "auto"}, False, "nemotron-stream"),
         ({"language": "fr", "warmup": True}, False, "whisper"),
         ({"language": "fr"}, True, "whisper"),
         ({"initial_prompt": "réunion budgétaire"}, True, "whisper"),
         ({"model": "small"}, True, "whisper"),
         ({"engine": "nemotron"}, False, "nemotron"),
+        ({"engine": "nemotron-stream"}, True, "nemotron-stream"),
         ({"engine": "whisper"}, True, "whisper"),
     ],
 )
 def test_auto_engine_is_the_measured_best(config: dict, offline: bool, expected: str) -> None:
-    """``auto`` : Nemotron quand la langue est à découvrir, hors ligne comme en direct ; whisper sinon."""
+    """``auto`` : la langue à découvrir donne la tête CTC hors ligne, le flux en direct ; whisper sinon."""
     from vocal_helper.pipeline import choose_asr_engine
 
     assert choose_asr_engine(config, offline=offline) == expected

@@ -76,10 +76,13 @@ Usage example
 
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass, field
 
 import numpy as np
 from numpy.typing import NDArray
+
+logger = logging.getLogger(__name__)
 
 __all__ = [
     "DEFAULT_GAP_S",
@@ -891,9 +894,7 @@ class PeriodicOfflineDiarStage:
         try:
             segments = self.offline.diarize(audio, sample_rate, **hints)
         except Exception:  # noqa: BLE001 - a failed refresh must not lose the labels we have
-            import os_helper as osh
-
-            osh.warning(
+            logger.warning(
                 "  rediar: refresh failed; keeping the provisional labels. The next "
                 "refresh will try again."
             )
@@ -922,9 +923,7 @@ class PeriodicOfflineDiarStage:
         if not pinned:
             for label, spoken in sorted(unknown.items(), key=lambda kv: -kv[1]):
                 if next_index >= self.policy.max_speakers:
-                    import os_helper as osh
-
-                    osh.warning(
+                    logger.warning(
                         f"  rediar: speaker ceiling of {self.policy.max_speakers} reached; "
                         f"further clusters stay unlabelled rather than inflating the count"
                     )
@@ -938,9 +937,7 @@ class PeriodicOfflineDiarStage:
         # count, because a newcomer means the room changed.
         self._stable_rounds = self._stable_rounds + 1 if promoted == 0 else 0
         if promoted:
-            import os_helper as osh
-
-            osh.info(
+            logger.info(
                 f"  rediar: discovered {promoted} new speaker(s) "
                 f"({before} → {before + promoted}); the count is found, not supplied"
             )

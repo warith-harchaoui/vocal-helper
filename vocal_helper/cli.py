@@ -94,10 +94,10 @@ def _pipeline_config(
         # Coerce a possible ``None`` bias prompt to "" — whisper rejects None.
         "initial_prompt": initial_prompt or "",
     }
-    if asr_engine == "nemotron":
-        # The Nemotron graph discovers the language itself and takes no prompt;
-        # it is fetched once into the cache. Only the thread budget carries over.
-        asr_cfg = {"engine": "nemotron", "threads": threads}
+    if asr_engine in ("nemotron", "nemotron-stream"):
+        # The Nemotron models discover the language themselves and take no prompt;
+        # they are fetched once into the cache. Only the thread budget carries over.
+        asr_cfg = {"engine": asr_engine, "threads": threads}
     # Model weights load from the self-hosted diarization-engines bundle
     # (settings.yaml ``engines.diarization_url``) — no HuggingFace token.
     diar_cfg: dict = {"backend": diar_backend}
@@ -484,15 +484,18 @@ def _asr_engine_option(func: Callable[..., object]) -> Callable[..., object]:
     """``--asr-engine``: ``auto`` (default), whisper.cpp, or the Nemotron 3.5 ONNX encoder."""
     return click.option(
         "--asr-engine",
-        type=click.Choice(["auto", "whisper", "nemotron"]),
+        type=click.Choice(["auto", "whisper", "nemotron", "nemotron-stream"]),
         default="auto",
         show_default=True,
-        help="'auto' picks the best measured engine: Nemotron when the language "
-        "is to be discovered (offline and live), whisper as soon as --language, "
-        "--initial-prompt or --whisper-model is given. 'nemotron' runs the Nemotron 3.5 Transcribe encoder + CTC head as "
-        "ONNX (no torch, word timestamps at 40 ms, language discovered); the "
-        "int8 graph (669 MB) is fetched once from deraison.ai/nemotron-onnx, or "
-        "read from $VH_NEMOTRON_ASR_GRAPH.",
+        help="'auto' picks the best measured engine when the language is to be "
+        "discovered: 'nemotron' offline, 'nemotron-stream' live; whisper as soon as "
+        "--language, --initial-prompt or --whisper-model is given. 'nemotron' runs the "
+        "Nemotron 3.5 Transcribe encoder + CTC head as ONNX (no torch, word timestamps "
+        "at 40 ms); the int8 graph (669 MB) is fetched once from deraison.ai/nemotron-onnx, "
+        "or read from $VH_NEMOTRON_ASR_GRAPH. 'nemotron-stream' runs Nemotron 3.5 ASR "
+        "streaming through sherpa-onnx, hearing the whole live stream; the int8 export "
+        "(475 MB) is fetched once from the sherpa-onnx releases, or read from "
+        "$VH_NEMOTRON_STREAM_MODEL.",
     )(func)
 
 
@@ -767,14 +770,17 @@ def transcribe(
     # whisper.cpp wants a contiguous float32 buffer — coerce whatever dtype we got.
     pcm = np.asarray(pcm, dtype=np.float32)
     hints = {"model": whisper_model, "language": language, "initial_prompt": initial_prompt}
-    if choose_asr_engine({"engine": asr_engine, **hints}, offline=True) == "nemotron":
-        from vocal_helper.nemotron_asr import NemotronOnnxAsr
-
+    engine = choose_asr_engine({"engine": asr_engine, **hints}, offline=True)
+    if engine in ("nemotron", "nemotron-stream"):
         if int(sr) != 16000:
             from scipy.signal import resample_poly
 
             pcm, sr = resample_poly(pcm, 16000, int(sr)).astype(np.float32), 16000
-        text = NemotronOnnxAsr(threads=threads).transcribe(pcm, 16000).text
+        if engine == "nemotron":
+            from vocal_helper.nemotron_asr import NemotronOnnxAsr as Asr
+        else:
+            from vocal_helper.nemotron_stream import NemotronStreamAsr as Asr
+        text = Asr(threads=threads).transcribe(pcm, 16000).text
         click.echo(json.dumps({"path": path, "text": text}) if jsonl else text)
         return
     text = transcribe_pcm(

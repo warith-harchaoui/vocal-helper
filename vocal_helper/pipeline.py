@@ -61,10 +61,7 @@ from vocal_helper.vad import SileroVADStage
 
 # Module-scoped logger named ``vocal_helper.pipeline`` — callers (and tests)
 # filter on this name to observe swallowed stage / subscriber exceptions, and
-# ``exc_info=True`` attaches the real traceback to the record. os-helper's
-# ``osh.warning`` logs to the root logger without a name or ``exc_info``, so it
-# cannot express this named-logger-with-traceback contract ; stdlib logging is
-# the right tool here.
+# ``exc_info=True`` attaches the real traceback to the record.
 logger = logging.getLogger(__name__)
 
 # The vocal_helper package directory — where the committed ``llm.brief.yaml``
@@ -493,10 +490,25 @@ class Pipeline:
         tasks: list[asyncio.Task] = []
         # Inbound — read the source and push frames into q_pcm.
         tasks.append(asyncio.create_task(self._source_loop(), name="voh.source"))
+        # An ASR stage with ``run_live`` hears the whole PCM stream, not just the
+        # diarized segments: a cache-aware streaming model needs the continuous
+        # context. The tee feeds it before the VAD, so the audio up to a segment's
+        # end has always reached the ASR before the segment itself does.
+        q_pcm_for_vad: asyncio.Queue = self._q_pcm
+        q_pcm_for_asr: asyncio.Queue | None = None
+        if hasattr(self._asr, "run_live"):
+            q_pcm_for_vad = asyncio.Queue(maxsize=self.config.qsize_pcm)
+            q_pcm_for_asr = asyncio.Queue(maxsize=self.config.qsize_pcm)
+            tasks.append(
+                asyncio.create_task(
+                    self._tee_two(self._q_pcm, q_pcm_for_asr, q_pcm_for_vad, [], stage="tee_pcm"),
+                    name="voh.tee.pcm",
+                )
+            )
         # VAD : q_pcm → q_voiced (with tee to subscribers).
         tasks.append(
             asyncio.create_task(
-                self._vad.run(self._q_pcm, self._q_voiced),
+                self._vad.run(q_pcm_for_vad, self._q_voiced),
                 name="voh.vad",
             )
         )
@@ -542,12 +554,12 @@ class Pipeline:
                 name="voh.tee.diar",
             )
         )
-        tasks.append(
-            asyncio.create_task(
-                self._asr.run(q_diar_for_asr, self._q_utt),
-                name="voh.asr",
-            )
+        asr = (
+            self._asr.run_live(q_pcm_for_asr, q_diar_for_asr, self._q_utt)
+            if q_pcm_for_asr is not None
+            else self._asr.run(q_diar_for_asr, self._q_utt)
         )
+        tasks.append(asyncio.create_task(asr, name="voh.asr"))
         # Tee utterance subscribers + forward to LLM (if configured) and
         # to the yielded stream.
         q_utt_for_llm: asyncio.Queue = asyncio.Queue(maxsize=self.config.qsize_seg)
@@ -617,9 +629,7 @@ class Pipeline:
                         self._q_pcm.get_nowait()
                     self.dropped_frames += 1
                     if self.dropped_frames == 1:
-                        import os_helper as osh
-
-                        osh.warning(
+                        logger.warning(
                             "  pipeline: falling behind the live source; dropping the oldest "
                             "frames to bound latency. The count is reported when the run ends."
                         )
@@ -629,9 +639,7 @@ class Pipeline:
                         await self._q_pcm.put(frame)
         finally:
             if self.dropped_frames:
-                import os_helper as osh
-
-                osh.warning(
+                logger.warning(
                     f"  pipeline: {self.dropped_frames} frame(s) dropped to keep up with the "
                     f"live source. The transcript has gaps, and they are these."
                 )
@@ -818,7 +826,15 @@ def choose_asr_engine(config: dict, *, offline: bool) -> str:
       français (0,28) et le dépasse sur la télévision française, et il reste
       devant en anglais lu (0,012 contre 0,067).
 
-    ``offline`` est gardé pour les appelants ; la règle est la même des deux côtés.
+    En direct, la langue à découvrir donne ``"nemotron-stream"`` : Nemotron 3.5
+    ASR en flux (:mod:`vocal_helper.nemotron_stream`), qui entend tout le PCM
+    au lieu de segments isolés. Sur 24 fichiers en direct
+    (``studies/asr_sherpa_candidates.py``), le code livré fait −0,029 de WER
+    apparié contre la tête CTC segment par segment, intervalle à 95 %
+    [−0,051, −0,005] ; Common Voice français 0,153 contre 0,211, télévision
+    0,491 contre 0,550, AMI égal.
+    Hors ligne il ne fait pas mieux que la tête CTC (+0,002 [−0,033, +0,039]
+    sur 100 fichiers), qui va quatre à six fois plus vite : elle y reste.
     """
     engine = str(config.get("engine", "auto")).lower()
     if engine != "auto":
@@ -831,7 +847,7 @@ def choose_asr_engine(config: dict, *, offline: bool) -> str:
         or model not in (None, "", DEFAULT_WHISPER_MODEL)
     ):
         return "whisper"
-    return "nemotron"
+    return "nemotron" if offline else "nemotron-stream"
 
 
 def _asr_stage(config: dict, *, offline: bool = False) -> Any:
@@ -851,7 +867,13 @@ def _asr_stage(config: dict, *, offline: bool = False) -> Any:
         from vocal_helper.nemotron_asr import NemotronAsrStage
 
         return NemotronAsrStage(**options)
-    raise ValueError(f"moteur ASR inconnu {engine!r} : 'auto', 'whisper' ou 'nemotron'")
+    if engine == "nemotron-stream":
+        from vocal_helper.nemotron_stream import NemotronStreamStage
+
+        return NemotronStreamStage(**options)
+    raise ValueError(
+        f"moteur ASR inconnu {engine!r} : 'auto', 'whisper', 'nemotron' ou 'nemotron-stream'"
+    )
 
 
 @dataclass

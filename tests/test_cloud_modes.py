@@ -661,6 +661,33 @@ def test_the_transcription_ledger_keys_stay_compatible_with_what_was_already_pai
     assert '@paid("elevenlabs.transcribe", key_fields=("diarize", "num_speakers"))' in source
 
 
+def test_scribe_v1_keeps_its_ledger_key_and_any_newer_model_gets_its_own(monkeypatch, tmp_path):
+    """The default moved from the deprecated ``scribe_v1`` to ``scribe_v3``. A v1
+    request must still land on the key it was paid under, and a v3 request must not
+    be served that v1 transcript."""
+    monkeypatch.setenv("VOH_WALLET_DISABLED", "1")
+    monkeypatch.delenv("ELEVENLABS_STT_MODEL", raising=False)
+    seen: list[str] = []
+
+    def fake_request(**kwargs):
+        seen.append(kwargs["model"])
+        return {"model": kwargs["model"]}
+
+    monkeypatch.setattr(asr_cloud, "_scribe_request", fake_request)
+    audio = tmp_path / "a.wav"
+    audio.write_bytes(b"RIFF....WAVE")
+    assert asr_cloud.ELEVENLABS_STT_MODEL == "scribe_v3"
+    assert (
+        asr_cloud.elevenlabs_transcribe(audio=str(audio), model="scribe_v1")["model"] == "scribe_v1"
+    )
+    assert asr_cloud.elevenlabs_transcribe(audio=str(audio))["model"] == "scribe_v3"
+    assert seen == ["scribe_v1", "scribe_v3"]
+    source = __import__("inspect").getsource(asr_cloud)
+    assert (
+        '@paid("elevenlabs.transcribe", key_fields=("model", "diarize", "num_speakers"))' in source
+    )
+
+
 # ----- les formes réelles du fil pyannoteAI Live-1 --------------------
 #
 # Une version n'acceptant que ``data["timestamp"]`` rendait ZÉRO tour sur la

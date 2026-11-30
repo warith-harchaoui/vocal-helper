@@ -39,14 +39,16 @@ Warith HARCHAOUI , https://linkedin.com/in/warith-harchaoui
 from __future__ import annotations
 
 import asyncio
+import logging
 from collections import deque
 from dataclasses import dataclass, field
 from typing import Any
 
-import os_helper as osh
 from best_engine_ai_helper import llm
 
 from vocal_helper.types import SummarySnapshot, Utterance
+
+logger = logging.getLogger(__name__)
 
 DEFAULT_RECENT_WINDOW_S = 60.0
 # ``flush_every_n`` is the count-based fallback — refresh the summary
@@ -285,7 +287,9 @@ class GemmaAnalystStage:
         except Exception as exc:  # noqa: BLE001
             # Network or model error — keep old summary, drop the block
             # so we don't infinitely retry the same poisoned batch.
-            osh.warning(f"GemmaAnalystStage: llm.chat failed ({exc!r}); keeping previous summary")
+            logger.warning(
+                f"GemmaAnalystStage: llm.chat failed ({exc!r}); keeping previous summary"
+            )
             self._buf.pending_for_summary.clear()
             return self._buf.summary
         self._buf.pending_for_summary.clear()

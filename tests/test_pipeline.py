@@ -214,6 +214,17 @@ def test_pipeline_run_completes_with_empty_buffer() -> None:
     p._diar.run = passthrough_diar  # type: ignore[assignment]
     p._asr.run = passthrough_asr  # type: ignore[assignment]
 
+    async def passthrough_live(
+        pcm: asyncio.Queue, inbox: asyncio.Queue, outbox: asyncio.Queue
+    ) -> None:
+        """The live default hears the PCM too: drain it, then forward the sentinel."""
+        while await pcm.get() is not None:
+            pass
+        await passthrough_vad(inbox, outbox)
+
+    if hasattr(p._asr, "run_live"):
+        p._asr.run_live = passthrough_live  # type: ignore[attr-defined]
+
     async def drive() -> list:
         """Run the pipeline to exhaustion and collect whatever it yields."""
         return [ev async for ev in p.run()]

@@ -11,6 +11,19 @@ names exported from `vocal_helper.__all__` plus the documented CLI flags.
 ### Added
 
 - Every command line ends its `--help` on one line, after a blank one: `⭐️ on GitHub: https://github.com/warith-harchaoui/vocal-helper`. A test checks it for each console script. README.md and LISEZMOI.md carry one invitation to star the repository, right after the paragraph that says what the tool does.
+- **`asr={"engine": "nemotron-stream"}`, and `--asr-engine nemotron-stream`**: Nemotron 3.5 ASR streaming (`nvidia/nemotron-3.5-asr-streaming-0.6b`, the int8 export sherpa-onnx publishes, OpenMDW-1.1 licence, 475 MB fetched once into the cache or read from `$VH_NEMOTRON_STREAM_MODEL`). In the live `Pipeline` it hears the whole PCM stream through a tee placed before the VAD, and each diarized segment takes the words whose midpoint falls inside it (`vocal_helper.nemotron_stream.Listener`). Fed segment by segment it loses what it gains, which is why it is wired this way.
+- `studies/asr_sherpa_candidates.py`: parakeet-tdt-0.6b-v3 and Nemotron 3.5 ASR streaming, both through sherpa-onnx, against the Nemotron 3.5 encoder, offline and live, on the files of the two earlier ASR studies. Paired WER differences come with a 95 % interval from resampling the files.
+- `studies/asr_rumble_flash.py`: Rumble-2-Flash (Reson8, 0.5B, Apache 2.0, released 2026-11-18) against the Nemotron 3.5 encoder and whisper, offline and live, on the same files as the two earlier ASR studies, with Nemotron's speed timed on the same audio in the same run.
+
+### Changed
+
+- **Live, the language to be discovered now selects `nemotron-stream`** (`choose_asr_engine`). Paired WER against the Nemotron CTC head transcribing segment by segment, 24 live files: −0.031, 95 % interval [−0.051, −0.008]. Common Voice French 0.153 against 0.211, French television 0.491 against 0.550, AMI level (0.201 against 0.200), overlapping voices slightly worse (0.439 against 0.423). Median word delay 1.1 s against 3.8 s, when the model hears the stream continuously. The shipped `Listener`, measured end to end: −0.029 [−0.051, −0.005], with no endpoint detection; with sherpa-onnx endpoints (2.4 s / 1.2 s / 20 s) each decoder reset emptied the encoder cache and the gain was gone (−0.001 [−0.033, +0.038]). Offline nothing changes: the CTC head stays, because the streaming model is no better there (+0.002 [−0.033, +0.039] on 100 files) and runs four to six times slower. Rumble-2-Flash and parakeet-v3 are not adopted; each study's verdict says why.
+- **`sherpa-onnx>=2.0.1`**, up from 1.13: the version the live default was measured on. 1.13 loads the same export but gives a different transcript.
+- **ElevenLabs Scribe defaults to `scribe_v3`** (`asr_cloud.ELEVENLABS_STT_MODEL`), not `scribe_v1`, which the provider now lists as deprecated. Same request fields, same response, same price ($0.20/h); v3 ranks first on the Artificial Analysis speech-to-text leaderboard (AA-WER 1.95). `ELEVENLABS_STT_MODEL` still overrides it.
+
+### Fixed
+
+- **The Scribe ledger key ignored the model**, so a transcript paid under one model would have been served to a request for another. The model is now part of the key, except for `scribe_v1`, which keeps the key its transcripts were paid under so they stay reachable.
 
 ## [5.0.2] - 2026-11-15
 

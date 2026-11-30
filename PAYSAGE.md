@@ -27,6 +27,30 @@ locuteurs, ce qui est le cas facile de diart et la littérature le donne réguli
 précis que les chaînes par regroupement sur du matériel multi-locuteurs difficile. À lire comme
 « le plus rapide à produire un label utilisable », pas comme « le plus exact ».
 
+## Transcription, 2026-11 : classements publics contre nos mesures
+
+Les classements publics notent des modèles sur de la lecture, la langue **donnée**. Ici la
+langue est découverte et la parole est faite de réunions, de voix mêlées et de télévision :
+chaque candidat public a donc été remesuré sur nos corpus (`studies/asr_sherpa_candidates.py`,
+`studies/asr_rumble_flash.py`). Écart de WER apparié contre la tête CTC de Nemotron 3.5 (le
+défaut d'avant), mêmes fichiers, intervalle à 95 % par rééchantillonnage des fichiers.
+
+| modèle | WER public en français | nous, hors ligne (100 fichiers) | nous, en direct (24 fichiers) | décision |
+|---|---|---|---|---|
+| Nemotron 3.5 ASR en flux 0,6 Md | 9,41 (Open ASR), 9,03 FLEURS à 1,12 s | +0,002 [−0,033, +0,039] | **−0,031 [−0,051, −0,008]**, délai 1,1 s contre 3,8 s | **défaut en direct** |
+| parakeet-tdt-0.6b-v3 | 5,40 (Open ASR) | +0,037 [+0,021, +0,061] ; voix mêlées +0,342 | +0,102 [+0,020, +0,182] | écarté |
+| Rumble-2-Flash 0,5 Md | 7,21 (Open ASR) | +0,022 [−0,036, +0,082], 2,3 à 4,6 fois plus lent, torch | −0,035 [−0,074, −0,004], mais pas en temps réel ici | pas maintenant |
+
+parakeet-v3 montre l'écart entre les deux régimes : deuxième des trois en public, meilleur de
+tous sur notre lecture (Common Voice français 0,119 contre 0,266), il efface l'essentiel d'une
+fenêtre où deux voix et deux langues se croisent. Côté payant, le classement public est celui
+d'Artificial Analysis : ElevenLabs Scribe v3 à 1,95 d'AA-WER, Scribe v2 2,18, Gladia solaria-3
+3,23, solaria-1 4,07. Le défaut de Scribe est passé à la v3 en conséquence.
+
+Sources : Open ASR Leaderboard v1.17.0 (2026-11-26, piste multilingue) ; fiches de
+`nvidia/nemotron-3.5-asr-streaming-0.6b`, `nvidia/parakeet-tdt-0.6b-v3`, `Reson8/Rumble-2-Flash` ;
+classement speech-to-text d'Artificial Analysis (lu en 2026-11).
+
 ## En un coup d'œil
 
 <!-- TABLE:START -->

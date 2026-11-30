@@ -26,13 +26,15 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import logging
 from typing import Any
 
 import numpy as np
-import os_helper as osh
 from numpy.typing import NDArray
 
 from vocal_helper.types import DiarizedSegment, Utterance
+
+logger = logging.getLogger(__name__)
 
 DEFAULT_MODEL = "large-v3-turbo-q5_0"
 DEFAULT_LANGUAGE = "auto"
@@ -244,9 +246,8 @@ class WhisperStage:
         # is gated by an environment variable the library reads at load time, and a
         # variable set after construction would arrive too late to do anything.
         self.accel_plan.apply_env()
-        import os_helper as osh
 
-        osh.info(f"  asr: {self.accel_plan.describe()}")
+        logger.info(f"  asr: {self.accel_plan.describe()}")
         kwargs: dict[str, Any] = {
             "n_threads": self.threads,
             "print_realtime": False,
@@ -345,7 +346,7 @@ class WhisperStage:
             # wrong. Log so a systematic whisper.cpp failure (bad model path,
             # OOM, corrupt weights) is diagnosable instead of looking like
             # silence in the transcript.
-            osh.warning(
+            logger.warning(
                 f"WhisperStage: transcribe failed on segment [{seg['t0']:.2f}-{seg['t1']:.2f}] ({exc!r}); dropping it"
             )
             return None
@@ -435,7 +436,7 @@ class WhisperStage:
             # Same visibility gap as the per-segment path : without a log line,
             # a whole batched chunk silently comes back empty-text with no
             # trace of the whisper.cpp failure that caused it.
-            osh.warning(
+            logger.warning(
                 f"WhisperStage: batched transcribe failed on a {len(chunk)}-segment "
                 f"chunk ({exc!r}); emitting empty utterances for it"
             )

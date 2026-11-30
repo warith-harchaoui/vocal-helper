@@ -61,6 +61,7 @@ ValueError: unknown transcriber 'whisper'; choose from elevenlabs, gladia
 from __future__ import annotations
 
 import asyncio
+import logging
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from typing import Any
@@ -76,6 +77,8 @@ from vocal_helper.diar_cloud import PyannoteAiLiveDiar, pyannoteai_diarize
 from vocal_helper.diar_cloud import pcm_f32_to_wire_bytes as _diar_wire
 from vocal_helper.fusion import fuse_live_transcripts, relabel_utterances
 from vocal_helper.types import CloudUtterance
+
+logger = logging.getLogger(__name__)
 
 __all__ = [
     "TRANSCRIBERS",
@@ -352,13 +355,12 @@ class CloudOfflinePipeline:
             When a required credential is missing, or a provider refuses the call.
             Never a silent fallback to a local engine.
         """
-        import os_helper as osh
 
         config = self.config
         engine = self.engine_name()
 
         if config.transcriber == "gladia":
-            osh.info(f"  cloud: transcribing with {engine.split('+')[0]}")
+            logger.info(f"  cloud: transcribing with {engine.split('+')[0]}")
             utterances = _from_gladia(
                 gladia_utterances(
                     audio,
@@ -370,7 +372,7 @@ class CloudOfflinePipeline:
                 engine,
             )
         else:
-            osh.info("  cloud: transcribing with elevenlabs:scribe")
+            logger.info("  cloud: transcribing with elevenlabs:scribe")
             payload = elevenlabs_transcribe(
                 audio=audio,
                 language=(config.languages or [None])[0],
@@ -381,7 +383,7 @@ class CloudOfflinePipeline:
             utterances = _from_elevenlabs(payload, engine)
 
         if config.diarizer == "pyannoteai":
-            osh.info(f"  cloud: diarizing with pyannoteai:{config.diarizer_model}")
+            logger.info(f"  cloud: diarizing with pyannoteai:{config.diarizer_model}")
             segments = pyannoteai_diarize(
                 audio=audio,
                 model=config.diarizer_model,
@@ -391,7 +393,7 @@ class CloudOfflinePipeline:
             )
             utterances = relabel_utterances(utterances, segments, engine=engine)
 
-        osh.info(f"  cloud: {len(utterances)} utterance(s) from {engine}")
+        logger.info(f"  cloud: {len(utterances)} utterance(s) from {engine}")
         return utterances
 
 

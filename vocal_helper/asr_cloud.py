@@ -73,6 +73,7 @@ True
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
 from collections.abc import AsyncIterator
@@ -88,7 +89,10 @@ from vocal_helper.cloud_media import (
 from vocal_helper.credentials import credential
 from vocal_helper.wallet import paid
 
+logger = logging.getLogger(__name__)
+
 __all__ = [
+    "ELEVENLABS_STT_MODEL",
     "ELEVENLABS_STT_URL",
     "GLADIA_LIVE_MODEL",
     "GLADIA_MAX_S",
@@ -119,6 +123,16 @@ GLADIA_MAX_S = 8000.0
 """Just under Gladia's ~8100 s (~135 min) per-file cap; longer media is chunked and stitched."""
 
 ELEVENLABS_STT_URL = "https://api.elevenlabs.io/v1/speech-to-text"
+
+ELEVENLABS_STT_MODEL = "scribe_v3"
+"""Pre-recorded default (launched 2026-11-10). Override with ``ELEVENLABS_STT_MODEL``.
+
+``scribe_v1``, the default until 5.0.2, is listed as deprecated by the provider. Same
+request fields and response shape, same price ($0.20/h); the provider reports FLEURS
+WER 16.94 → 12.38 from v2 to v3, and the Artificial Analysis leaderboard ranks v3
+first (AA-WER 1.95, against 2.18 for v2 and 3.23 for Gladia solaria-3), both read
+2026-11-29.
+"""
 
 
 # --------------------------------------------------------------------------- #
@@ -383,7 +397,7 @@ def gladia_transcribe(
         cap = int(os.environ.get("VOH_GLADIA_MAX_VOCAB", "1000"))
         vocabulary = list(custom_vocabulary)[:cap]
         if len(custom_vocabulary) > cap:
-            osh.warning(
+            logger.warning(
                 f"  gladia: custom vocabulary {len(custom_vocabulary)} > cap {cap}; "
                 f"sending the first {cap}"
             )
@@ -469,7 +483,7 @@ def gladia_utterances(
         )
         return result["result"]["transcription"]["utterances"]
 
-    osh.info(
+    logger.info(
         f"  gladia: {duration / 60:.0f} min over the {GLADIA_MAX_S / 60:.0f} min cap "
         f"→ {len(offsets)} overlapping chunks, stitched on {overlap_s:.0f} s of shared audio"
     )
@@ -571,7 +585,6 @@ def sanitize_keyterms(
     return out
 
 
-@paid("elevenlabs.transcribe", key_fields=("diarize", "num_speakers"))
 def elevenlabs_transcribe(
     *,
     audio: str,
@@ -583,11 +596,125 @@ def elevenlabs_transcribe(
 ) -> dict:
     """Transcribe one file with ElevenLabs Scribe, word by word. Billed once per audio.
 
+    Resolves the model first (argument, then the ``ELEVENLABS_STT_MODEL``
+    credential, then :data:`ELEVENLABS_STT_MODEL`), so the ledger keys on the model
+    that actually runs: a ``scribe_v1`` transcript paid for earlier is never served
+    to a request that now means ``scribe_v3``. A ``scribe_v1`` request keeps the
+    ledger key it always had, so the hours already paid for stay reachable.
+
+    Parameters
+    ----------
+    audio, language, keyterms, diarize, num_speakers
+        As :func:`_elevenlabs_transcribe`.
+    model : str, optional
+        Scribe model id. ``None`` takes the credential, then the default.
+
+    Returns
+    -------
+    dict
+        Scribe's response: a flat word stream with timings and speakers.
+
+    Raises
+    ------
+    RuntimeError
+        When the key is missing, or the request is refused.
+    """
+    model = model or credential("ELEVENLABS_STT_MODEL", ELEVENLABS_STT_MODEL)
+    call = _elevenlabs_transcribe_v1 if model == "scribe_v1" else _elevenlabs_transcribe
+    return call(
+        audio=audio,
+        language=language,
+        keyterms=keyterms,
+        diarize=diarize,
+        num_speakers=num_speakers,
+        model=model,
+    )
+
+
+@paid("elevenlabs.transcribe", key_fields=("diarize", "num_speakers"))
+def _elevenlabs_transcribe_v1(
+    *,
+    audio: str,
+    language: str | None = None,
+    keyterms: list[str] | None = None,
+    diarize: bool = True,
+    num_speakers: int | None = None,
+    model: str = "scribe_v1",
+) -> dict:
+    """``scribe_v1`` under the ledger key it was paid under, model left out of it.
+
+    Every transcript bought before 5.0.3 sits under this key; keying it on the model
+    now would make all of them unreachable and pay for them again.
+
+    Parameters
+    ----------
+    audio, language, keyterms, diarize, num_speakers, model
+        As :func:`_elevenlabs_transcribe`.
+
+    Returns
+    -------
+    dict
+        Scribe's response.
+    """
+    return _scribe_request(
+        audio=audio,
+        language=language,
+        keyterms=keyterms,
+        diarize=diarize,
+        num_speakers=num_speakers,
+        model=model,
+    )
+
+
+@paid("elevenlabs.transcribe", key_fields=("model", "diarize", "num_speakers"))
+def _elevenlabs_transcribe(
+    *,
+    audio: str,
+    language: str | None = None,
+    keyterms: list[str] | None = None,
+    diarize: bool = True,
+    num_speakers: int | None = None,
+    model: str = ELEVENLABS_STT_MODEL,
+) -> dict:
+    """Any Scribe model but v1, keyed on the model as well.
+
+    Parameters
+    ----------
+    audio, language, keyterms, diarize, num_speakers, model
+        As :func:`_scribe_request`.
+
+    Returns
+    -------
+    dict
+        Scribe's response.
+    """
+    return _scribe_request(
+        audio=audio,
+        language=language,
+        keyterms=keyterms,
+        diarize=diarize,
+        num_speakers=num_speakers,
+        model=model,
+    )
+
+
+def _scribe_request(
+    *,
+    audio: str,
+    language: str | None = None,
+    keyterms: list[str] | None = None,
+    diarize: bool = True,
+    num_speakers: int | None = None,
+    model: str = ELEVENLABS_STT_MODEL,
+) -> dict:
+    """The Scribe request itself, unbilled by the ledger: callers go through a keyed wrapper.
+
     Scribe **bundles** diarization into this same response, unlike Gladia, which is
     transcription-only and always pairs with a separate diarization call. So
     ``diarize`` and ``num_speakers`` genuinely change what comes back, and both
     **are** part of the ledger key: a run with a forced speaker count must not
-    silently reuse an auto-detected result.
+    silently reuse an auto-detected result. The model is too, except for
+    ``scribe_v1`` (see :func:`_elevenlabs_transcribe_v1`).
 
     Scribe handles long files in one call, so no chunking is needed here.
 
@@ -606,7 +733,7 @@ def elevenlabs_transcribe(
     num_speakers : int, optional
         Force an exact count. Part of the ledger key.
     model : str, optional
-        Defaults to ``ELEVENLABS_STT_MODEL`` or ``scribe_v1``.
+        Scribe model id; :data:`ELEVENLABS_STT_MODEL` by default.
 
     Returns
     -------
@@ -629,8 +756,6 @@ def elevenlabs_transcribe(
             "ELEVENLABS_API_KEY missing: set the environment variable, or the "
             "credentials: section of settings.yaml / credentials.yaml."
         )
-    model = model or credential("ELEVENLABS_STT_MODEL", "scribe_v1")
-
     # Multipart form: booleans as lower-case strings, keyterms as repeated fields —
     # the standard multipart encoding for an array.
     fields: list[tuple[str, str]] = [
@@ -646,7 +771,7 @@ def elevenlabs_transcribe(
     safe = sanitize_keyterms(keyterms)
     fields.extend(("keyterms", term) for term in safe)
     if keyterms and len(keyterms) != len(safe):
-        osh.info(
+        logger.info(
             f"  scribe: {len(keyterms)} keyterms → {len(safe)} sent "
             f"(≤5 words, ≤50 chars, safe charset, de-duplicated, cap 1000)"
         )
