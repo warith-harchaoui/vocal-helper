@@ -35,6 +35,7 @@ studies/*.json
 /run-logs/
 
 settings.yaml
+credentials.yaml
 
 # yt-dlp / test integration artefacts
 *ytdlp_cookie*
