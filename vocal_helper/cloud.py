@@ -310,10 +310,10 @@ class CloudOfflinePipeline:
             generations are not the same measurement, and a record that hid which
             one produced it could not be compared against itself a year later.
         """
-        from vocal_helper.asr_cloud import GLADIA_PRERECORDED_MODEL
+        from vocal_helper.asr_cloud import gladia_model
 
         asr = (
-            f"gladia:{GLADIA_PRERECORDED_MODEL}"
+            f"gladia:{gladia_model()}"
             if self.config.transcriber == "gladia"
             else "elevenlabs:scribe"
         )

@@ -102,6 +102,7 @@ __all__ = [
     "AsrWord",
     "GladiaLiveASR",
     "elevenlabs_transcribe",
+    "gladia_model",
     "gladia_transcribe",
     "gladia_utterances",
     "open_gladia_live_session",
@@ -313,15 +314,140 @@ class GladiaLiveASR:
 # --------------------------------------------------------------------------- #
 
 
-@paid("gladia.transcribe")
+def gladia_model() -> str:
+    """The pre-recorded Gladia model a call will run.
+
+    Returns
+    -------
+    str
+        ``VOH_GLADIA_MODEL`` when set, else :data:`GLADIA_PRERECORDED_MODEL`.
+
+    Examples
+    --------
+    >>> import os
+    >>> os.environ.pop("VOH_GLADIA_MODEL", None) and None
+    >>> gladia_model()
+    'solaria-3'
+    """
+    return os.environ.get("VOH_GLADIA_MODEL", GLADIA_PRERECORDED_MODEL)
+
+
 def gladia_transcribe(
     *,
     audio: str,
     languages: list[str] | None = None,
     code_switching: bool = True,
     custom_vocabulary: list[str] | None = None,
+    model: str | None = None,
 ) -> dict:
-    """Transcribe one file with Gladia's pre-recorded endpoint. Billed once per audio.
+    """Transcribe one file with Gladia's pre-recorded endpoint. Billed once per audio and model.
+
+    Resolves the model first (argument, then :func:`gladia_model`), so the ledger
+    keys on the model that actually runs: a ``solaria-3`` transcript is never served
+    to a ``solaria-1`` request. A ``solaria-3`` request keeps the key it was always
+    paid under, the audio alone, so the hours already bought stay reachable.
+
+    Parameters
+    ----------
+    audio, languages, code_switching, custom_vocabulary
+        As :func:`_gladia_request`.
+    model : str, optional
+        Gladia model id. ``None`` takes :func:`gladia_model`.
+
+    Returns
+    -------
+    dict
+        Gladia's full result document.
+
+    Raises
+    ------
+    RuntimeError
+        As :func:`_gladia_request`.
+    """
+    model = model or gladia_model()
+    call = _gladia_transcribe_solaria3 if model == "solaria-3" else _gladia_transcribe
+    return call(
+        audio=audio,
+        languages=languages,
+        code_switching=code_switching,
+        custom_vocabulary=custom_vocabulary,
+        model=model,
+    )
+
+
+@paid("gladia.transcribe")
+def _gladia_transcribe_solaria3(
+    *,
+    audio: str,
+    languages: list[str] | None = None,
+    code_switching: bool = True,
+    custom_vocabulary: list[str] | None = None,
+    model: str = "solaria-3",
+) -> dict:
+    """``solaria-3`` under the ledger key it was paid under, the audio alone.
+
+    ``solaria-3`` has been the default since this key was written (2026-11-01);
+    keying it on the model now would make every transcript bought since then
+    unreachable and pay for it again.
+
+    Parameters
+    ----------
+    audio, languages, code_switching, custom_vocabulary, model
+        As :func:`_gladia_request`.
+
+    Returns
+    -------
+    dict
+        Gladia's full result document.
+    """
+    return _gladia_request(
+        audio=audio,
+        languages=languages,
+        code_switching=code_switching,
+        custom_vocabulary=custom_vocabulary,
+        model=model,
+    )
+
+
+@paid("gladia.transcribe", key_fields=("model",))
+def _gladia_transcribe(
+    *,
+    audio: str,
+    languages: list[str] | None = None,
+    code_switching: bool = True,
+    custom_vocabulary: list[str] | None = None,
+    model: str = GLADIA_PRERECORDED_MODEL,
+) -> dict:
+    """Any Gladia model but ``solaria-3``, keyed on the model as well.
+
+    Parameters
+    ----------
+    audio, languages, code_switching, custom_vocabulary, model
+        As :func:`_gladia_request`.
+
+    Returns
+    -------
+    dict
+        Gladia's full result document.
+    """
+    return _gladia_request(
+        audio=audio,
+        languages=languages,
+        code_switching=code_switching,
+        custom_vocabulary=custom_vocabulary,
+        model=model,
+    )
+
+
+def _gladia_request(
+    *,
+    audio: str,
+    languages: list[str] | None = None,
+    code_switching: bool = True,
+    custom_vocabulary: list[str] | None = None,
+    model: str = GLADIA_PRERECORDED_MODEL,
+) -> dict:
+    """The Gladia request itself, unbilled by the ledger: callers go through a keyed wrapper.
 
     Parameters
     ----------
@@ -334,6 +460,8 @@ def gladia_transcribe(
     custom_vocabulary : list of str, optional
         Domain terms and proper nouns to bias toward. **Not** part of the ledger
         key — see the module docstring.
+    model : str, optional
+        Gladia model id; :data:`GLADIA_PRERECORDED_MODEL` by default.
 
     Returns
     -------
@@ -387,7 +515,7 @@ def gladia_transcribe(
     config: dict[str, Any] = {
         "audio_url": uploaded["audio_url"],
         "diarization": True,
-        "model": os.environ.get("VOH_GLADIA_MODEL", GLADIA_PRERECORDED_MODEL),
+        "model": model,
     }
     if languages:
         config["language_config"] = {"languages": list(languages), "code_switching": code_switching}
@@ -443,6 +571,7 @@ def gladia_utterances(
     code_switching: bool = True,
     custom_vocabulary: list[str] | None = None,
     overlap_s: float = 120.0,
+    model: str | None = None,
 ) -> list[dict]:
     """Gladia utterances for a recording of **any** length.
 
@@ -461,6 +590,8 @@ def gladia_utterances(
     overlap_s : float, keyword-only, optional
         How much consecutive chunks share. Long enough for several speaker turns,
         or the label matching has nothing to measure.
+    model : str, keyword-only, optional
+        Gladia model id. ``None`` takes :func:`gladia_model`.
 
     Returns
     -------
@@ -480,6 +611,7 @@ def gladia_utterances(
             languages=languages,
             code_switching=code_switching,
             custom_vocabulary=custom_vocabulary,
+            model=model,
         )
         return result["result"]["transcription"]["utterances"]
 
@@ -497,6 +629,7 @@ def gladia_utterances(
                 languages=languages,
                 code_switching=code_switching,
                 custom_vocabulary=custom_vocabulary,
+                model=model,
             )
         utterances = result["result"]["transcription"]["utterances"]
         for utterance in utterances:  # chunk-relative → absolute

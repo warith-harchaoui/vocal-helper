@@ -688,6 +688,31 @@ def test_scribe_v1_keeps_its_ledger_key_and_any_newer_model_gets_its_own(monkeyp
     )
 
 
+def test_solaria_3_keeps_its_ledger_key_and_any_other_model_gets_its_own(monkeypatch, tmp_path):
+    """``VOH_GLADIA_MODEL`` changed the model sent but not the ledger key, so a
+    ``solaria-1`` request on audio already bought under ``solaria-3`` was served the
+    ``solaria-3`` transcript. The default keeps its key; any other model gets one."""
+    monkeypatch.setenv("VOH_WALLET_DISABLED", "1")
+    monkeypatch.delenv("VOH_GLADIA_MODEL", raising=False)
+    seen: list[str] = []
+
+    def fake_request(**kwargs):
+        seen.append(kwargs["model"])
+        return {"model": kwargs["model"]}
+
+    monkeypatch.setattr(asr_cloud, "_gladia_request", fake_request)
+    audio = tmp_path / "a.wav"
+    audio.write_bytes(b"RIFF....WAVE")
+    assert asr_cloud.gladia_transcribe(audio=str(audio))["model"] == "solaria-3"
+    monkeypatch.setenv("VOH_GLADIA_MODEL", "solaria-1")
+    assert asr_cloud.gladia_transcribe(audio=str(audio))["model"] == "solaria-1"
+    assert asr_cloud.gladia_transcribe(audio=str(audio), model="solaria-3")["model"] == "solaria-3"
+    assert seen == ["solaria-3", "solaria-1", "solaria-3"]
+    assert cloud.CloudOfflinePipeline().engine_name().startswith("gladia:solaria-1+")
+    source = __import__("inspect").getsource(asr_cloud)
+    assert '@paid("gladia.transcribe", key_fields=("model",))' in source
+
+
 # ----- les formes réelles du fil pyannoteAI Live-1 --------------------
 #
 # Une version n'acceptant que ``data["timestamp"]`` rendait ZÉRO tour sur la

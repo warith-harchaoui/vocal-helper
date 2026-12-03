@@ -23,6 +23,7 @@ names exported from `vocal_helper.__all__` plus the documented CLI flags.
 
 ### Fixed
 
+- **The Gladia ledger key ignored the model too**: with `VOH_GLADIA_MODEL=solaria-1`, a file already transcribed under `solaria-3` came back as the `solaria-3` transcript, billed nothing and labelled with the wrong model. `gladia_transcribe` and `gladia_utterances` take `model=`, the key gains the model except for `solaria-3`, which keeps the key its transcripts were paid under, and `CloudOfflinePipeline.engine_name()` names the model the call runs (`asr_cloud.gladia_model()`) instead of the constant.
 - **The Scribe ledger key ignored the model**, so a transcript paid under one model would have been served to a request for another. The model is now part of the key, except for `scribe_v1`, which keeps the key its transcripts were paid under so they stay reachable.
 
 ## [5.0.2] - 2026-11-15
