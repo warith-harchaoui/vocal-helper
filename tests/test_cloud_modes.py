@@ -339,6 +339,76 @@ def test_confidence_survives_fusion_index_aligned_with_the_words():
     assert len(out[0]["words"]) == len(out[0]["word_confidence"])
 
 
+def _said(*rows):
+    return [asr_cloud.AsrWord(w, t, t + 0.4, c) for w, t, c in rows]
+
+
+_TWO_VOICES = [
+    diar_cloud.DiarEvent("start", 0.0, "S0"),
+    diar_cloud.DiarEvent("end", 1.0, "S0"),
+    diar_cloud.DiarEvent("start", 1.0, "S1"),
+    diar_cloud.DiarEvent("end", 3.0, "S1"),
+]
+
+
+def test_a_final_spanning_a_turn_change_is_cut_where_the_voice_changes():
+    """Majority voting would file "on y va" under S0, who said only half the words."""
+    words = _said(
+        ("oui", 0.0, 0.1), ("bien", 0.5, 0.2), ("on", 1.1, 0.3), ("y", 1.6, 0.4), ("va", 2.1, 0.5)
+    )
+    out = fusion.fuse_live_transcripts([asr_cloud.AsrTranscript("final", words)], _TWO_VOICES)
+    assert [(u["speaker"], u["text"]) for u in out] == [("S0", "oui bien"), ("S1", "on y va")]
+    assert out[0]["word_confidence"] == [0.1, 0.2]
+    assert out[1]["word_confidence"] == [0.3, 0.4, 0.5]
+    assert (out[1]["t0"], out[1]["t1"]) == (1.1, 2.5)
+
+
+def test_one_drifted_word_at_a_boundary_does_not_cut_the_utterance():
+    """Word timings drift against the diarizer's clock; a lone flipped word is noise."""
+    words = _said(("un", 0.0, 1.0), ("deux", 0.3, 1.0), ("trois", 0.6, 1.0), ("quatre", 1.05, 1.0))
+    out = fusion.fuse_live_transcripts([asr_cloud.AsrTranscript("final", words)], _TWO_VOICES)
+    assert len(out) == 1 and out[0]["speaker"] == "S0"
+    assert out[0]["text"] == "un deux trois quatre"
+
+
+def test_cutting_can_be_turned_off():
+    words = _said(
+        ("oui", 0.0, 1.0), ("bien", 0.5, 1.0), ("on", 1.1, 1.0), ("y", 1.6, 1.0), ("va", 2.1, 1.0)
+    )
+    out = fusion.fuse_live_transcripts(
+        [asr_cloud.AsrTranscript("final", words)], _TWO_VOICES, min_words=10**6
+    )
+    assert len(out) == 1 and out[0]["speaker"] == "S1"
+
+
+def test_relabelling_cuts_an_utterance_the_diarizer_splits():
+    """The hybrid path: local words and timings, hosted speakers, cut at the change."""
+    utterance = {
+        "t0": 0.0,
+        "t1": 2.5,
+        "speaker": "spk_0",
+        "text": "C'est bien. On y va",
+        "words": [
+            (0.0, 0.4, " C"),
+            (0.4, 0.6, "'est"),
+            (0.6, 0.9, " bien."),
+            (1.1, 1.5, " On"),
+            (1.6, 2.0, " y"),
+            (2.1, 2.5, " va"),
+        ],
+        "word_confidence": [0.9, 0.9, 0.8, 0.7, 0.6, 0.5],
+        "language": "fr",
+    }
+    segments = [
+        {"start": 0.0, "end": 1.0, "speaker": "A"},
+        {"start": 1.0, "end": 3.0, "speaker": "B"},
+    ]
+    out = fusion.relabel_utterances([utterance], segments, engine="hybrid")
+    assert [(u["speaker"], u["text"]) for u in out] == [("A", "C'est bien."), ("B", "On y va")]
+    assert out[1]["word_confidence"] == [0.7, 0.6, 0.5]
+    assert all(u["language"] == "fr" and u["engine"] == "hybrid" for u in out)
+
+
 def test_relabelling_keeps_the_original_when_the_diarizer_says_nothing():
     """A gap in the diarization is not evidence about who was talking, so the
     transcriber's own guess is better than losing the speaker entirely."""
