@@ -548,6 +548,7 @@ that can.
 | function | what it sees that the others do not |
 |---|---|
 | `cpwer` | the right words under the **wrong person**. Concatenate an episode and a diarizer that merged five panellists into two scores exactly like one that separated them; DER sees that and never reads a word. Unmatched speakers are charged on **both** sides, so over-splitting is not rewarded. |
+| `wder` | **whose fault** a bad cpWER is. Of the words the transcriber did recognise, the share filed under the wrong person; deletions and insertions come back beside it, so WER and WDER read as a pair. It is the metric that sees a word at a turn change land on the next speaker, which DER, counting seconds, barely notices. |
 | `term_error_rate` | **which** words were missed. "le Fégaro" for *Le Figaro* is a rounding error in WER and a lost record in any corpus-level analysis. |
 | `speaker_label_error` | the product's question — how often is the displayed name wrong — ignoring the boundary slop DER bills to the millisecond. |
 | `der_report` | DER **decomposed** (miss / false alarm / confusion have different cures), collar 0 and overlap scored by default, plus JER and both speaker counts. |

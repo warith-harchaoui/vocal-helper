@@ -130,6 +130,59 @@ def test_cpwer_on_an_empty_reference_reports_a_hole() -> None:
     assert bench.cpwer([], _turns(("S0", 0, "x")))["cpwer"] is None
 
 
+# --- WDER: words filed under the wrong person --------------------------------------------- #
+
+
+def test_wder_ignores_arbitrary_diarizer_ids() -> None:
+    ref = _turns(("A", 0, "le chat dort"), ("B", 1, "le chien court"))
+    hyp = _turns(("S1", 0, "le chat dort"), ("S0", 1, "le chien court"))
+    out = bench.wder(ref, hyp)
+    assert out["wder"] == 0.0
+    assert out["mapping"] == {"S1": "A", "S0": "B"}
+
+
+def test_a_boundary_word_on_the_wrong_speaker_is_one_error() -> None:
+    """The fusion failure: the last word of a turn lands on the next speaker.
+
+    Every word is right, so WER is zero; cpWER moves too, but cannot say whether the
+    transcriber or the attribution failed. WDER counts exactly one misplaced word.
+    """
+    ref = _turns(("A", 0, "le chat dort"), ("B", 1, "le chien court"))
+    late = _turns(("S0", 0, "le chat"), ("S1", 1, "dort le chien court"))
+    out = bench.wder(ref, late)
+    assert out["errors"] == 1 and out["aligned_words"] == 6
+    assert out["wder"] == pytest.approx(1 / 6, abs=1e-4)
+    assert out["substitutions"] == out["deletions"] == out["insertions"] == 0
+
+
+def test_misheard_words_count_for_wer_not_for_wder() -> None:
+    """A substitution under the right speaker is the transcriber's fault, not attribution."""
+    ref = _turns(("A", 0, "le chat dort"), ("B", 1, "le chien court"))
+    hyp = _turns(("S0", 0, "le chas dort"), ("S1", 1, "le chien"))
+    out = bench.wder(ref, hyp)
+    assert out["wder"] == 0.0
+    assert out["substitutions"] == 1 and out["deletions"] == 1
+    assert out["aligned_words"] == 5
+
+
+def test_merging_two_speakers_costs_the_smaller_one_s_words() -> None:
+    ref = _turns(("A", 0, "un deux trois quatre"), ("B", 1, "cinq six"))
+    merged = _turns(("S0", 0, "un deux trois quatre"), ("S0", 1, "cinq six"))
+    out = bench.wder(ref, merged)
+    assert out["errors"] == 2 and out["wder"] == pytest.approx(2 / 6, abs=1e-4)
+    assert out["n_ref_speakers"] == 2 and out["n_hyp_speakers"] == 1
+
+
+def test_wder_on_an_empty_reference_reports_a_hole() -> None:
+    assert bench.wder([], _turns(("S0", 0, "x")))["wder"] is None
+
+
+def test_wder_on_an_empty_hypothesis_has_nothing_to_attribute() -> None:
+    out = bench.wder(_turns(("A", 0, "un deux")), [])
+    assert out["wder"] is None and "error" not in out
+    assert out["deletions"] == 2
+
+
 # --- speaker label error: the product's question, not the diarizer's --------------------- #
 
 

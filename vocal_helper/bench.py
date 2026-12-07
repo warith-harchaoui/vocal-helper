@@ -21,7 +21,8 @@ not a misheard word, it is **the right words attributed to the wrong person**. W
 it: concatenate a whole episode and a diarizer that merged five panellists into two scores
 exactly as well as one that separated them. DER is blind the other way — it never reads a
 word. :func:`cpwer` prices both at once by scoring under the best possible speaker mapping, so
-a transcript only wins if the words AND the speaker are right.
+a transcript only wins if the words AND the speaker are right. :func:`wder` then splits that
+figure: of the words the transcriber did recognise, how many sit under the wrong person.
 
 That is not theoretical here. A 2026-10-19 bench on three real sixty-four-minute six-speaker
 panels had the local diarization path emitting 103 to 124 clusters for six people. Plain WER on
@@ -35,7 +36,8 @@ glossary-correction stage exists to fix.
 
 Credits
 -------
-cpWER is the CHiME-6 formulation (Watanabe et al., 2020). Implemented here rather than
+cpWER is the CHiME-6 formulation (Watanabe et al., 2020). WDER is from Shafey, Soltau and
+Shafran (Interspeech 2019). Implemented here rather than
 imported so the package keeps its dependency surface; the optimal assignment uses SciPy's
 Hungarian solver.
 
@@ -321,6 +323,126 @@ def cpwer(
     }
 
 
+def _words_with_speakers(turns: list[dict], norm) -> tuple[list[str], list[str]]:
+    """Every word of *turns* in time order, and the speaker each one was filed under."""
+    words: list[str] = []
+    speakers: list[str] = []
+    for t in sorted(turns, key=lambda t: float(t.get("t0", 0.0))):
+        spk = str(t.get("speaker", ""))
+        for word in norm(str(t.get("text") or "")).split():
+            words.append(word)
+            speakers.append(spk)
+    return words, speakers
+
+
+def _best_mapping(counts: dict[tuple[str, str], int]) -> dict[str, str]:
+    """One-to-one ``{hypothesis label: reference label}`` agreeing on the most votes.
+
+    *counts* maps ``(reference, hypothesis)`` to how often the two coincide.
+    """
+    ref_labels = sorted({r for r, _h in counts})
+    hyp_labels = sorted({h for _r, h in counts})
+    mapping: dict[str, str] = {}
+    if not (ref_labels and hyp_labels):
+        return mapping
+    try:
+        import numpy as np
+        from scipy.optimize import linear_sum_assignment
+
+        size = max(len(ref_labels), len(hyp_labels))
+        # Maximise agreement ⇒ minimise its negative.
+        gain = np.zeros((size, size), dtype=float)
+        for i, r in enumerate(ref_labels):
+            for j, h in enumerate(hyp_labels):
+                gain[i, j] = -counts.get((r, h), 0)
+        rows, cols = linear_sum_assignment(gain)
+        mapping = {
+            hyp_labels[j]: ref_labels[i]
+            # Square gain matrix, so the solver returns one column per row.
+            for i, j in zip(rows, cols, strict=True)
+            if i < len(ref_labels) and j < len(hyp_labels)
+        }
+    except ImportError:
+        # Greedy fallback: take the best remaining pair until one side runs out. Not
+        # optimal, and said so rather than pretending otherwise.
+        taken_r, taken_h = set(), set()
+        for (r, h), _n in sorted(counts.items(), key=lambda kv: -kv[1]):
+            if r not in taken_r and h not in taken_h:
+                mapping[h] = r
+                taken_r.add(r)
+                taken_h.add(h)
+    return mapping
+
+
+def wder(
+    reference_turns: list[dict], hypothesis_turns: list[dict], *, style_tolerant: bool = False
+) -> dict:
+    """Word diarization error rate: the share of recognised words filed under the wrong person.
+
+    cpWER prices words and speakers in one figure, so a high cpWER does not say whether the
+    transcriber misheard or the diarizer misattributed. WDER isolates the second. Both sides
+    are flattened into one word stream in time order, the streams are aligned as for WER, and
+    every reference word the hypothesis matched or substituted is checked for its speaker,
+    under the one-to-one speaker mapping that agrees most often. Deleted and inserted words
+    carry no speaker to compare and stay outside: they are the transcriber's errors, and
+    ``substitutions``, ``deletions`` and ``insertions`` come back so WER and WDER read as a
+    pair.
+
+    This is the metric to watch when the fusion between a transcriber and a diarizer changes.
+    A word straddling a turn change lands on the wrong person, while DER, which counts
+    seconds, barely moves.
+
+    Overlapped speech is the known limit: two voices talking at once interleave differently
+    in the two flattened streams, and the alignment charges part of that as transcription
+    error rather than as attribution.
+
+    Credits
+    -------
+    Shafey, Soltau and Shafran, *Joint Speech Recognition and Speaker Diarization via
+    Sequence Transduction*, Interspeech 2019.
+
+    Returns ``wder``, ``errors``, ``aligned_words`` (its denominator), the three alignment
+    counts, ``ref_words``, both speaker counts and the chosen ``mapping``. ``wder`` is
+    ``None`` with an ``error`` on an empty reference, and ``None`` without one when no word
+    was aligned (an empty hypothesis is a transcription failure, not an attribution one).
+    """
+    jiwer = _jiwer()
+
+    norm = lambda s: normalize_fr(  # noqa: E731 - one binding, used twice below
+        s, drop_fillers=style_tolerant, collapse_repeats=style_tolerant
+    )
+    ref_words, ref_spk = _words_with_speakers(reference_turns, norm)
+    hyp_words, hyp_spk = _words_with_speakers(hypothesis_turns, norm)
+    if not ref_words:
+        return {"wder": None, "error": "empty reference"}
+
+    out = jiwer.process_words(" ".join(ref_words), " ".join(hyp_words))
+    pairs: list[tuple[str, str]] = []
+    for chunk in out.alignments[0]:
+        if chunk.type in ("equal", "substitute"):
+            for k in range(chunk.ref_end_idx - chunk.ref_start_idx):
+                pairs.append((ref_spk[chunk.ref_start_idx + k], hyp_spk[chunk.hyp_start_idx + k]))
+
+    counts: dict[tuple[str, str], int] = {}
+    for pair in pairs:
+        counts[pair] = counts.get(pair, 0) + 1
+    mapping = _best_mapping(counts)
+    errors = sum(1 for r, h in pairs if mapping.get(h) != r)
+    return {
+        "wder": round(errors / len(pairs), 4) if pairs else None,
+        "errors": errors,
+        "aligned_words": len(pairs),
+        "substitutions": out.substitutions,
+        "deletions": out.deletions,
+        "insertions": out.insertions,
+        "ref_words": len(ref_words),
+        "n_ref_speakers": len(set(ref_spk)),
+        "n_hyp_speakers": len(set(hyp_spk)),
+        "mapping": mapping,
+        "style_tolerant": style_tolerant,
+    }
+
+
 def _overlap(a0: float, a1: float, b0: float, b1: float) -> float:
     """Seconds two intervals share."""
     return max(0.0, min(a1, b1) - max(a0, b0))
@@ -360,41 +482,11 @@ def speaker_label_error(reference_turns: list[dict], hypothesis_turns: list[dict
             unattributed += 1
         votes.append((str(r.get("speaker", "")), best))
 
-    ref_labels = sorted({r for r, _h in votes})
-    hyp_labels = sorted({h for _r, h in votes if h is not None})
     counts: dict[tuple[str, str], int] = {}
     for r, h in votes:
         if h is not None:
             counts[(r, h)] = counts.get((r, h), 0) + 1
-
-    mapping: dict[str, str] = {}
-    if ref_labels and hyp_labels:
-        try:
-            import numpy as np
-            from scipy.optimize import linear_sum_assignment
-
-            size = max(len(ref_labels), len(hyp_labels))
-            # Maximise agreement ⇒ minimise its negative.
-            gain = np.zeros((size, size), dtype=float)
-            for i, r in enumerate(ref_labels):
-                for j, h in enumerate(hyp_labels):
-                    gain[i, j] = -counts.get((r, h), 0)
-            rows, cols = linear_sum_assignment(gain)
-            mapping = {
-                hyp_labels[j]: ref_labels[i]
-                # Square gain matrix, so the solver returns one column per row.
-                for i, j in zip(rows, cols, strict=True)
-                if i < len(ref_labels) and j < len(hyp_labels)
-            }
-        except ImportError:
-            # Greedy fallback: take the best remaining pair until one side runs out. Not
-            # optimal, and said so rather than pretending otherwise.
-            taken_r, taken_h = set(), set()
-            for (r, h), _n in sorted(counts.items(), key=lambda kv: -kv[1]):
-                if r not in taken_r and h not in taken_h:
-                    mapping[h] = r
-                    taken_r.add(r)
-                    taken_h.add(h)
+    mapping = _best_mapping(counts)
 
     errors = sum(1 for r, h in votes if h is None or mapping.get(h) != r)
     return {

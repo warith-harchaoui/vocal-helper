@@ -550,6 +550,7 @@ les métriques qui ne le sont pas.
 | fonction | ce qu'elle voit que les autres ne voient pas |
 |---|---|
 | `cpwer` | les bons mots sous **la mauvaise personne**. Concaténez un épisode : un diariseur qui a fondu cinq intervenants en deux obtient le même WER qu'un qui les a séparés ; le DER voit ça mais ne lit jamais un mot. Les locuteurs non appariés sont facturés **des deux côtés**, donc la sur-segmentation n'est pas récompensée. |
+| `wder` | **à qui la faute** quand le cpWER est mauvais. Parmi les mots que le transcripteur a bien reconnus, la part rangée sous la mauvaise personne ; suppressions et insertions reviennent à côté, pour lire WER et WDER ensemble. C'est la métrique qui voit le mot d'un changement de tour tomber sur le locuteur suivant, ce que le DER, qui compte des secondes, remarque à peine. |
 | `term_error_rate` | **quels** mots ont été ratés. « le Fégaro » pour *Le Figaro* est une erreur d'arrondi en WER et un enregistrement perdu dans l'analyse. |
 | `speaker_label_error` | la question du produit : à quelle fréquence le nom affiché est faux, en ignorant le flou de frontière que le DER facture à la milliseconde. |
 | `der_report` | le DER **décomposé** (manqué / fausse alarme / confusion n'ont pas le même remède), collar 0 et recouvrement compté par défaut, plus le JER et les deux comptes de locuteurs. |

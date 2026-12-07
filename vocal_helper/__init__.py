@@ -191,7 +191,8 @@ except Exception:  # pragma: no cover — optional
 
 __all__ = [
     "sources",
-    # Scoring: WER, term error rate, and cpWER (words and speaker priced together).
+    # Scoring: WER, term error rate, cpWER (words and speaker priced together) and WDER
+    # (words filed under the wrong speaker).
     "bench",
     "Pipeline",
     "PipelineConfig",
