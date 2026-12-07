@@ -332,4 +332,4 @@ __all__ = [
 
 __author__ = "Warith Harchaoui, Ph.D."
 __email__ = "warithmetics@deraison.ai"
-__version__ = "5.0.2"
+__version__ = "5.1.0"

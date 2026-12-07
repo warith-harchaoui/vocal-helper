@@ -36,5 +36,5 @@ keywords:
   - "ollama"
   - "gemma"
 license: BSD-3-Clause
-version: "5.0.0"
-date-released: "2026-11-05"
+version: "5.1.0"
+date-released: "2026-12-07"

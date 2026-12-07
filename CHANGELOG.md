@@ -8,6 +8,8 @@ names exported from `vocal_helper.__all__` plus the documented CLI flags.
 
 ## [Unreleased]
 
+## [5.1.0] - 2026-12-07
+
 ### Added
 
 - **`bench.wder`**, the word diarization error rate (Shafey, Soltau and Shafran, Interspeech 2019): the share of recognised words filed under the wrong speaker, under the best one-to-one speaker mapping. cpWER prices words and speakers together; WDER says which of the two failed. Substitutions, deletions and insertions come back with it.
