@@ -51,7 +51,6 @@ async def amain(
     diar_backend: str,
     hf_token: str | None,
     llm: bool,
-    llm_model: str,
     realtime: bool,
     speed: float,
     cookies_from_browser: str | None,
@@ -75,9 +74,8 @@ async def amain(
         HuggingFace token for the gated pyannote weights; ``None`` delegates
         resolution to the stage constructor.
     llm : bool
-        ``True`` to enable the rolling-summary analyst stage.
-    llm_model : str
-        Ollama model tag used by the analyst when ``llm`` is set.
+        ``True`` to enable the rolling-summary analyst stage. Its model
+        is the one best-engine-ai-helper resolves for this machine.
     realtime : bool
         Pace a VOD at wall-clock speed (the live-like default) or drain it
         as fast as the pipeline can chew.
@@ -104,7 +102,7 @@ async def amain(
             "language": language,
             "threads": threads,
         },
-        llm=({"model": llm_model, "recent_window_s": 60.0} if llm else None),
+        llm=({"engine": voh.resolve_engine(), "recent_window_s": 60.0} if llm else None),
     )
     pipeline = voh.Pipeline(
         source=lambda: voh.sources.from_url(
@@ -148,7 +146,6 @@ async def amain(
     help="HuggingFace token (falls back to $HF_TOKEN, then settings.yaml secrets.hf_token).",
 )
 @click.option("--llm", is_flag=True, default=False)
-@click.option("--llm-model", default="gemma4:e4b", show_default=True)
 # Realtime is the live-like default. --no-realtime is for VOD batches. The
 # paired "--realtime/--no-realtime" spelling is click's equivalent of the two
 # argparse store_true / store_false actions that used to share one dest.
@@ -179,7 +176,6 @@ def cli(
     diar_backend: str,
     hf_token: str | None,
     llm: bool,
-    llm_model: str,
     realtime: bool,
     speed: float,
     cookies_from_browser: str | None,
@@ -191,7 +187,7 @@ def cli(
 
     Parameters
     ----------
-    url, whisper_model, language, threads, diar_backend, hf_token, llm, llm_model, realtime, speed, cookies_from_browser, record_to
+    url, whisper_model, language, threads, diar_backend, hf_token, llm, realtime, speed, cookies_from_browser, record_to
         Passed straight through to :func:`amain`; see its docstring.
 
     Returns
@@ -211,7 +207,6 @@ def cli(
             diar_backend=diar_backend,
             hf_token=hf_token,
             llm=llm,
-            llm_model=llm_model,
             realtime=realtime,
             speed=speed,
             cookies_from_browser=cookies_from_browser,
