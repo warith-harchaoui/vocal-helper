@@ -161,13 +161,13 @@ def test_parallel_async_concurrency_values_and_empty() -> None:
     """
 
     async def slow_add(x):
-        """Async branch : await 50 ms then return ``x + 1``."""
-        await asyncio.sleep(0.05)
+        """Async branch : await 400 ms then return ``x + 1``."""
+        await asyncio.sleep(0.4)
         return x + 1
 
     async def slow_mul(x):
-        """Async branch : await 50 ms then return ``x * 2``."""
-        await asyncio.sleep(0.05)
+        """Async branch : await 400 ms then return ``x * 2``."""
+        await asyncio.sleep(0.4)
         return x * 2
 
     async def main() -> None:
@@ -180,7 +180,9 @@ def test_parallel_async_concurrency_values_and_empty() -> None:
         elapsed = time.perf_counter() - t0
         assert results["add"][0] == 11
         assert results["mul"][0] == 20
-        assert elapsed < 0.10  # both 50 ms sleeps overlap on one loop
+        # Overlapping sleeps take 0.4 s, sequential ones 0.8 s: the bound
+        # sits between, with room for a machine under heavy load.
+        assert elapsed < 0.7
 
         # No branches → empty dict, not an error.
         assert await run_parallel_async(1, []) == {}
