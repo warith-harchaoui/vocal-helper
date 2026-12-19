@@ -8,12 +8,15 @@ names exported from `vocal_helper.__all__` plus the documented CLI flags.
 
 ## [Unreleased]
 
+## [5.1.1] - 2026-12-19
+
 ### Added
 
 - `studies/asr_paid_scribe_vs_gladia.py`: ElevenLabs Scribe v3 against Gladia solaria-3 and solaria-1, with the free Nemotron CTC head as a yardstick, offline, language to be discovered, paired WER with a 95 % interval. One provider at a time, a jittered pause between paid requests, a stop at the first refusal, and the wallet ledger so a rerun costs nothing. Not run yet: the ElevenLabs and Gladia keys are missing.
 
 ### Fixed
 
+- **The voice activity detector loads Silero's ONNX graph, not its TorchScript one.** torch 2.16 has no `torch.jit.load`, which silero-vad's default loader calls: with that torch, every pipeline stopped in `voh.vad` on its first frame. The two graphs score a window within 1e-7 of each other. A test takes `torch.jit.load` away to stand in for torch 2.16.
 - **`examples/live_mic_to_text.py` and `examples/live_url_to_text.py` with `--llm` no longer crash.** They passed `{"model": "gemma3:4b"}` to the summary stage, whose only model input is `engine=`: a `TypeError` before the first word. They now hand it `voh.resolve_engine()`. The `--llm-model` option is gone, as the CLI reference already said. A test checks the keys of the example's `llm=` dictionary against the stage's signature. It also refuses an Ollama tag written in an example.
 
 ## [5.1.0] - 2026-12-07

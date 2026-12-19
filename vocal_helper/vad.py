@@ -150,7 +150,9 @@ class SileroVADStage:
         from silero_vad import load_silero_vad  # type: ignore
 
         self._torch = torch
-        self._model = load_silero_vad()
+        # The ONNX graph, not TorchScript: torch 2.16 has no torch.jit.load,
+        # and the two score a window within 1e-7 of each other.
+        self._model = load_silero_vad(onnx=True)
 
     # ----- public coroutine ----------------------------------------------
 
