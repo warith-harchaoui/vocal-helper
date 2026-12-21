@@ -376,6 +376,21 @@ def speaker_consistency(
         best = per_label.most_common(1)[0][0] if per_label else ""
         appearances.setdefault(speaker, []).append((r0, r1, best))
 
+    if min_share > 0:
+        # A label holding less than ``min_share`` of a speaker's time is spill at a
+        # boundary, not an identity split: drop the pair before anything is counted.
+        spoken: collections.defaultdict = collections.defaultdict(float)
+        for (speaker, _label), seconds in pair_time.items():
+            spoken[speaker] += seconds
+        pair_time = collections.defaultdict(
+            float,
+            {
+                (speaker, label): seconds
+                for (speaker, label), seconds in pair_time.items()
+                if seconds >= min_share * spoken[speaker]
+            },
+        )
+
     by_speaker: collections.defaultdict = collections.defaultdict(float)
     by_label: collections.defaultdict = collections.defaultdict(float)
     for (speaker, label), seconds in pair_time.items():
