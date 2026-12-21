@@ -8,6 +8,13 @@ names exported from `vocal_helper.__all__` plus the documented CLI flags.
 
 ## [Unreleased]
 
+## [5.1.2] - 2026-12-21
+
+### Fixed
+
+- **`speaker_consistency(min_share=…)` now does what its docstring promised.** The parameter was documented from the start yet never read, so a caller who set it to ignore boundary spill got the strict score anyway. A label that holds less than `min_share` of a speaker's time is now dropped before drift and collision are counted. The default stays `0.0`, which changes nothing for existing callers. A test splits 2 % of a speaker's time onto a second label: it fails without the fix.
+- The `/transcribe` and `/pipeline` endpoints no longer declare a `BackgroundTasks` they never used, since their cleanup runs synchronously.
+
 ## [5.1.1] - 2026-12-19
 
 ### Added
