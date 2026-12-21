@@ -65,7 +65,7 @@ if TYPE_CHECKING:
     from vocal_helper.types import PcmFrame
 
 try:
-    from fastapi import BackgroundTasks, FastAPI, File, Form, HTTPException, UploadFile
+    from fastapi import FastAPI, File, Form, HTTPException, UploadFile
     from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 except ImportError as exc:  # pragma: no cover
     raise ImportError(
@@ -387,7 +387,6 @@ def gui(lang: str = "") -> HTMLResponse:
 
 @app.post("/transcribe", tags=["actions"])
 def transcribe(
-    background: BackgroundTasks,
     file: UploadFile = File(..., description="Audio file (WAV / MP3 / M4A / OGG / FLAC)."),
     language: str = Form("auto", description="ISO-639-1 code or 'auto' for language ID."),
     whisper_model: str = Form("large-v3-turbo-q5_0"),
@@ -424,7 +423,6 @@ def transcribe(
 
 @app.post("/pipeline", tags=["actions"])
 def pipeline(
-    background: BackgroundTasks,
     file: UploadFile | None = File(
         None, description="Audio file (WAV / MP3 / M4A / OGG / FLAC). Omit when using 'url'."
     ),
