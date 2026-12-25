@@ -7,7 +7,7 @@ Every console script answers ``--help`` and returns, instead of serving.
 Each script named in ``[project.scripts]`` now runs with ``--help`` under a
 timeout and must print a click usage line.
 
-The MCP script imports ``fastapi-mcp``, which only the ``[mcp]`` extra brings
+The MCP script imports ``fastmcp``, which only the ``[mcp]`` extra brings
 and the ``[dev]`` extra CI installs does not: without it that case skips,
 saying so, rather than failing on an import nobody asked for.
 
@@ -29,7 +29,7 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 
 # Script -> the optional module it cannot import without.
-_NEEDS = {"vocal-helper-mcp": "fastapi_mcp"}
+_NEEDS = {"vocal-helper-mcp": "fastmcp"}
 
 
 def _scripts() -> list[tuple[str, str, str]]:

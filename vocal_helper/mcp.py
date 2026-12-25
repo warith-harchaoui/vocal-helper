@@ -4,11 +4,11 @@ Vocal Helper — Model Context Protocol (MCP) surface.
 Adapter that exposes the FastAPI app defined in :mod:`vocal_helper.api`
 as MCP tools so any MCP-aware host (agent runtimes, IDE
 integrations, custom shells) can call ``transcribe`` / ``pipeline`` as
-first-class tools. Uses :mod:`fastapi_mcp`
-(https://github.com/tadata-org/fastapi_mcp) — one line wraps the whole
+first-class tools. Uses :mod:`fastmcp`
+(https://github.com/tadata-org/fastmcp) — one line wraps the whole
 existing HTTP surface, so we never duplicate the route definitions.
 
-Install the extra to pull in ``fastapi-mcp``::
+Install the extra to pull in ``fastmcp``::
 
     pip install 'vocal-helper[api,mcp]'
 
@@ -21,7 +21,7 @@ Then run the MCP server::
 Usage Example
 -------------
 >>> # Register http://127.0.0.1:8000/mcp in your client. It publishes the
->>> # routes under fastapi-mcp's operation ids:
+>>> # routes under fastmcp's operation ids:
 >>> #   transcribe_transcribe_post / pipeline_pipeline_post
 >>> #   health_health_get / gui_gui_get
 >>> # …with the same argument names as the FastAPI routes.
@@ -33,8 +33,10 @@ Warith Harchaoui, Ph.D. , https://linkedin.com/in/warith-harchaoui/
 
 from __future__ import annotations
 
+from contextlib import asynccontextmanager
+
 try:
-    from fastapi_mcp import FastApiMCP
+    from fastmcp import FastMCP
 except ImportError as exc:  # pragma: no cover
     raise ImportError(
         "The MCP surface requires the [mcp] extra. "
@@ -44,25 +46,30 @@ except ImportError as exc:  # pragma: no cover
 # Reuse the exact same FastAPI app — MCP is a thin wrapper on top.
 from vocal_helper.api import app
 
-# ``FastApiMCP`` mounts an MCP endpoint on the existing FastAPI app; we
+# ``FastMCP`` mounts an MCP endpoint on the existing FastAPI app; we
 # store the wrapped instance at module scope so downstream code (tests,
 # ASGI runners) can access both the FastAPI app and the MCP handler.
-mcp = FastApiMCP(
-    app,
+mcp = FastMCP.from_fastapi(
+    app=app,
     name="vocal-helper",
-    description=(
+    instructions=(
         "Vocal Helper MCP tools: transcribe an audio file, or run the full "
         "offline pipeline (VAD + diarization + STT + optional Gemma summary)."
     ),
 )
-# Attach the MCP endpoint to the FastAPI app. Newer fastapi-mcp releases
-# split ``mount()`` into transport-specific ``mount_http()`` (recommended)
-# and ``mount_sse()``. Fall back to the legacy ``mount()`` on older
-# versions so users can install a range of ``fastapi-mcp`` versions.
-if hasattr(mcp, "mount_http"):
-    mcp.mount_http()
-else:  # pragma: no cover — legacy fastapi-mcp
-    mcp.mount()
+_mcp_app = mcp.http_app(path="/mcp", json_response=True)
+_orig_lifespan = app.router.lifespan_context
+
+
+@asynccontextmanager
+async def _mcp_lifespan(target_app):
+    async with _orig_lifespan(target_app), _mcp_app.lifespan(target_app):
+        yield
+
+
+app.router.lifespan_context = _mcp_lifespan
+for _route in _mcp_app.routes:
+    app.router.routes.append(_route)
 
 
 def main(argv: list[str] | None = None) -> None:

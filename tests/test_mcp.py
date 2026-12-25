@@ -19,13 +19,13 @@ from __future__ import annotations
 
 import pytest
 
-# fastapi_mcp lives in the ``[mcp]`` optional extra — skip cleanly if absent.
-pytest.importorskip("fastapi_mcp")
+# fastmcp lives in the ``[mcp]`` optional extra — skip cleanly if absent.
+pytest.importorskip("fastmcp")
 
 
 def test_mcp_module_imports_and_exposes_app() -> None:
     """The MCP module must import and re-expose the FastAPI app + mcp handler."""
-    # A bare import is the real smoke test : the fastapi_mcp wrapper wires
+    # A bare import is the real smoke test: the FastMCP wrapper wires
     # itself onto the FastAPI app at import time, so a broken mount blows up here.
     from vocal_helper import mcp as mcp_module
 

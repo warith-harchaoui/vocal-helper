@@ -171,11 +171,9 @@ api = [
     "uvicorn[standard]>=0.30",
     "python-multipart>=0.0.9",
 ]
-# MCP surface via fastapi-mcp — mounts the FastAPI app as MCP tools so any
+# MCP surface via fastmcp — mounts the FastAPI app as MCP tools so any
 # MCP-aware host can call ``transcribe`` / ``pipeline`` locally.
-mcp = [
-    "fastapi-mcp>=0.3",
-]
+mcp = ["fastmcp>=3.4,<4; python_version < '3.11'", "fastmcp>=4.0,<5; python_version >= '3.11'"]
 # Independent language-ID cross-check (SpeechBrain VoxLingua107) used by
 # vocal_helper.lid.cross_check_regions — a second audio classifier that
 # shares nothing with whisper but the signal.
@@ -226,7 +224,8 @@ dev = [
     "jiwer>=3",
     # tests/test_every_command_answers_help.py imports the MCP entry point; without
     # this it skips, and CI never proves that vocal-helper-mcp --help returns.
-    "fastapi-mcp>=0.3",
+    "fastmcp>=3.4,<4; python_version < '3.11'",
+    "fastmcp>=4.0,<5; python_version >= '3.11'",
 ]
 
 [project.urls]
