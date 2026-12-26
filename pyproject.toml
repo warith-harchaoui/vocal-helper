@@ -50,7 +50,7 @@ dependencies = [
     # diarization-engine resolver uses it to open the downloaded bundle. Asking
     # for less would install a version that cannot do it, and the failure would
     # land at first use rather than at install.
-    "os-helper>=4.1.0,<5",
+    "os-helper>=4.3.0,<5",
     # The CLI is the ``vocal-helper`` entry point, not an optional surface, so
     # click cannot be optional either. It used to be an opt-in extra, back when
     # a stdlib-argparse CLI shipped alongside and click was the twin.
@@ -61,8 +61,9 @@ dependencies = [
     # request through ``beh.llm.chat`` — which speaks to Ollama or vLLM per the
     # descriptor. No hard-coded model tag lives here. Light deps
     # (click/psutil/pyyaml/requests). Core dep, like os-helper, since
-    # GemmaAnalystStage is imported unconditionally.
-    "best-engine-ai-helper>=1.0.0,<2",
+    # GemmaAnalystStage is imported unconditionally. Floor 1.14.2: older releases
+    # pin mcp<2, which no resolver reconciles with fastmcp 4 (mcp 2.x).
+    "best-engine-ai-helper>=1.14.2,<2",
     "audio-helper>=2.0.0,<3",
     "numpy>=1.24",
     "scipy>=1.15",
@@ -154,7 +155,7 @@ cloud = [
 # — so no client library (no ``ollama`` package) is needed here; best-engine is
 # already a core dependency and is listed again for intent.
 llm = [
-    "best-engine-ai-helper>=1.0.0,<2",
+    "best-engine-ai-helper>=1.14.2,<2",
 ]
 # Benchmark / ablation scripts under ``studies/`` (excluded from the wheel) call
 # the Ollama Python client — and, on a GPU box, vLLM — directly to compare raw
