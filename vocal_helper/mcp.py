@@ -33,15 +33,24 @@ Warith Harchaoui, Ph.D. , https://linkedin.com/in/warith-harchaoui/
 
 from __future__ import annotations
 
+import os
+import sys
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from typing import Any
 
 try:
     from fastmcp import FastMCP
 except ImportError as exc:  # pragma: no cover
-    raise ImportError(
+    _msg = (
         "The MCP surface requires the [mcp] extra. "
         "Install with: pip install 'vocal-helper[api,mcp]'"
-    ) from exc
+    )
+    # Run as the console script, a traceback would bury this one useful line;
+    # a library import keeps the ImportError its callers catch.
+    if os.path.basename(sys.argv[0]).startswith("vocal-helper-mcp"):
+        raise SystemExit(_msg) from None
+    raise ImportError(_msg) from exc
 
 # Reuse the exact same FastAPI app — MCP is a thin wrapper on top.
 from vocal_helper.api import app
@@ -62,7 +71,13 @@ _orig_lifespan = app.router.lifespan_context
 
 
 @asynccontextmanager
-async def _mcp_lifespan(target_app):
+async def _mcp_lifespan(target_app: Any) -> AsyncIterator[None]:
+    """Run the API's own lifespan and FastMCP's together, the MCP one inside.
+
+    FastMCP's session manager only starts in its app's lifespan, which a mounted
+    sub-app never gets: without this wrapper ``/mcp`` has no session manager
+    to serve its requests.
+    """
     async with _orig_lifespan(target_app), _mcp_app.lifespan(target_app):
         yield
 
