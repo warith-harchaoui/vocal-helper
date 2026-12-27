@@ -332,15 +332,15 @@ online-diar embedder) loads from NVIDIA NGC, also without HuggingFace.
 
 ## Quick start
 
-Two commands for text, four for text with speakers. The first run of each path
-downloads the weights it needs and caches them, so only the first one is slow.
+One command for text, one more for text with speakers. The first run of each
+path downloads the weights it needs and caches them, so only the first one is
+slow. The sample is a minute of a badly recorded JFK speech.
 
 ```bash
 pip install 'vocal-helper[all]'            # or plain `vocal-helper` for the light core
-vocal-helper transcribe clip.wav           # text only: no VAD, no diarization, no config
-
-cp settings.yaml.example settings.yaml     # carries the diarization-engines URL
-vocal-helper file meeting.wav --no-real-time   # + speakers; the router picks the backend
+curl -LO https://deraison.ai/example.mp3   # or any recording of your own
+vocal-helper transcribe example.mp3        # text only: no VAD, no diarization, no config
+vocal-helper file example.mp3 --no-real-time   # + speakers; the router picks the backend
 ```
 
 `transcribe` is the short path because it skips the pipeline entirely. The four

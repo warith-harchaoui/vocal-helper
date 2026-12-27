@@ -27,6 +27,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -257,6 +258,7 @@ class WhisperStage:
         }
         if self.language != "auto":
             kwargs["language"] = self.language
+        _announce_first_download(self.model_name)
         self._model = Model(self.model_name, **kwargs)
 
     def _warm(self) -> None:
@@ -629,3 +631,31 @@ def transcribe_pcm(
         initial_prompt=initial_prompt,
     )
     return text
+
+
+def _announce_first_download(model_name: str) -> None:
+    """Say so, before a first transcription fetches its whisper model.
+
+    The DX review of 2026-12-26 watched the first ``transcribe`` sit silent for
+    seven minutes: pywhispercpp was downloading the default model and nothing
+    reached the terminal. One WARNING line now names
+    the model, the folder it lands in, and that this happens once.
+
+    Parameters
+    ----------
+    model_name : str
+        A pywhispercpp model name, or a path to a local ggml file (then silent).
+    """
+    try:
+        from pywhispercpp.constants import AVAILABLE_MODELS, MODELS_DIR  # type: ignore
+        from pywhispercpp.utils import _get_model_url  # type: ignore
+    except ImportError:  # an older or newer layout: say nothing rather than guess
+        return
+    if model_name not in AVAILABLE_MODELS:
+        return  # a local file: nothing to download
+    target = Path(MODELS_DIR) / Path(_get_model_url(model_name=model_name)).name
+    if not target.exists():
+        logger.warning(
+            f"asr: first use of whisper model {model_name!r}: downloading it into "
+            f"{target.parent}, once; the default model takes a few minutes."
+        )

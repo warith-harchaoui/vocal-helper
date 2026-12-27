@@ -254,16 +254,16 @@ par défaut) se charge depuis NVIDIA NGC, sans HuggingFace non plus.
 
 ## Prise en main rapide
 
-Deux commandes pour du texte, quatre pour du texte avec les locuteurs. Le
+Une commande pour du texte, une de plus pour du texte avec les locuteurs. Le
 premier passage de chaque chemin télécharge les poids dont il a besoin puis les
-met en cache : seul le premier est lent.
+met en cache : seul le premier est lent. L'échantillon est une minute d'un
+discours de JFK très mal enregistré.
 
 ```bash
 pip install 'vocal-helper[all]'            # ou simplement `vocal-helper` pour le cœur léger
-vocal-helper transcribe clip.wav           # texte seul : ni VAD, ni diarisation, ni config
-
-cp settings.yaml.example settings.yaml     # porte l'URL des diarization-engines
-vocal-helper file reunion.wav --no-real-time   # + les locuteurs ; le routeur choisit le backend
+curl -LO https://deraison.ai/example.mp3   # ou n'importe quel enregistrement à vous
+vocal-helper transcribe example.mp3        # texte seul : ni VAD, ni diarisation, ni config
+vocal-helper file example.mp3 --no-real-time   # + les locuteurs ; le routeur choisit le backend
 ```
 
 `transcribe` est le chemin court parce qu'il court-circuite toute la chaîne. Les
