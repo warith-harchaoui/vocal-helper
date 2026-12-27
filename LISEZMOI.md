@@ -171,7 +171,7 @@ L'extra `[all]` installe les sources micro et stream, les backends de diarisatio
 
 | Extra | Apporte | Requis si |
 |---|---|---|
-| (aucun) | `os-helper>=4.1`, `best-engine-ai-helper`, `audio-helper`, `numpy`, `scipy`, `silero-vad`, `pywhispercpp`, `sherpa-onnx`, `onnxruntime` | Sources fichier / numpy, VAD, les deux moteurs ASR (whisper.cpp, Nemotron 3.5 ONNX), la diarisation sans torch (Nemotron 3 ONNX, sherpa) et l'analyste LLM font tous partie de l'installation de base |
+| (aucun) | `os-helper>=4.1`, `best-engine-ai-helper`, `audio-helper`, `numpy`, `scipy`, `pywhispercpp`, `sherpa-onnx`, `onnxruntime` | Sources fichier / numpy, VAD, les deux moteurs ASR (whisper.cpp, Nemotron 3.5 ONNX), la diarisation sans torch (Nemotron 3 ONNX, sherpa) et l'analyste LLM font tous partie de l'installation de base |
 | `[mic]` | `capture-helper` | Entrée microphone live |
 | `[stream]` | `podcast-helper` | Source URL (YouTube, Vimeo, Twitch, flux RSS de podcast) |
 | `[pyannote]` | `pyannote.audio` | `diar={'backend': 'pyannote'}` (repli plus léger, ~500 Mo) |
@@ -680,4 +680,4 @@ et
 
 ## Licence
 
-Ce projet est distribué sous licence BSD-3-Clause : voir le fichier [LICENSE](https://github.com/warith-harchaoui/vocal-helper/blob/main/LICENSE) pour les détails.
+Ce projet est distribué sous licence BSD-3-Clause : voir le fichier [LICENSE](https://github.com/warith-harchaoui/vocal-helper/blob/main/LICENSE) pour les détails. Le modèle Silero VAD livré dans `vocal_helper/data/` garde sa propre licence MIT, dans `vocal_helper/data/LICENSE-silero-vad`.

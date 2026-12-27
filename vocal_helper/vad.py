@@ -32,6 +32,7 @@ from __future__ import annotations
 import asyncio
 from collections import deque
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -41,6 +42,82 @@ from vocal_helper.types import PcmFrame, VoicedSegment
 
 # 32 ms @ 16 kHz — Silero v5 native window.
 _SILERO_WINDOW_SAMPLES = 512
+
+
+#: Silero VAD v5 as an ONNX graph (MIT licence, ``data/LICENSE-silero-vad``),
+#: shipped in the wheel. It used to come from the ``silero-vad`` package, which
+#: requires torch and torchaudio for a model this module only ever ran through
+#: onnxruntime: 550 MB and twenty minutes on a base install the README called
+#: torch-free.
+_SILERO_ONNX = Path(__file__).resolve().parent / "data" / "silero_vad.onnx"
+
+#: Samples of the previous window prepended to each new one, as silero-vad's
+#: own ``OnnxWrapper`` does at 16 kHz: the model was trained on 576-sample
+#: inputs, 64 of context then 512 new.
+_SILERO_CONTEXT_SAMPLES = 64
+
+
+class SileroOnnx:
+    """Silero VAD through onnxruntime alone, one 512-sample window at a time.
+
+    A port of silero-vad's ``OnnxWrapper`` for the only case used here (16 kHz,
+    batch of one): the recurrent state ``(2, 1, 128)`` and the 64-sample context
+    are carried from one call to the next, so a stream is scored exactly as the
+    package scored it.
+
+    Parameters
+    ----------
+    path : pathlib.Path, optional
+        The ONNX graph; defaults to the one shipped with vocal-helper.
+
+    Examples
+    --------
+    >>> vad = SileroOnnx()
+    >>> 0.0 <= vad(np.zeros(_SILERO_WINDOW_SAMPLES, dtype=np.float32)) <= 1.0
+    True
+    """
+
+    def __init__(self, path: Path = _SILERO_ONNX) -> None:
+        import onnxruntime  # noqa: PLC0415 — a core dependency, loaded on first use
+
+        opts = onnxruntime.SessionOptions()
+        # One thread each, as silero-vad sets them: a 512-sample window is far
+        # too small to gain from parallelism, and the pipeline runs other stages.
+        opts.inter_op_num_threads = 1
+        opts.intra_op_num_threads = 1
+        self._session = onnxruntime.InferenceSession(
+            str(path), sess_options=opts, providers=["CPUExecutionProvider"]
+        )
+        self.reset()
+
+    def reset(self) -> None:
+        """Forget the stream: zero state, zero context."""
+        self._state = np.zeros((2, 1, 128), dtype=np.float32)
+        self._context = np.zeros((1, _SILERO_CONTEXT_SAMPLES), dtype=np.float32)
+
+    def __call__(self, window: NDArray[np.float32]) -> float:
+        """Speech probability of one 16 kHz window of 512 samples.
+
+        Parameters
+        ----------
+        window : numpy.ndarray
+            ``float32`` samples in ``[-1, 1]``, shape ``(512,)``.
+
+        Returns
+        -------
+        float
+            The probability that the window is speech.
+        """
+        if window.shape != (_SILERO_WINDOW_SAMPLES,):
+            raise ValueError(
+                f"Silero scores {_SILERO_WINDOW_SAMPLES}-sample windows, got {window.shape}"
+            )
+        x = np.concatenate([self._context, window.astype(np.float32, copy=False)[None, :]], axis=1)
+        out, self._state = self._session.run(
+            None, {"input": x, "state": self._state, "sr": np.array(16000, dtype=np.int64)}
+        )
+        self._context = x[:, -_SILERO_CONTEXT_SAMPLES:]
+        return float(out[0][0])
 
 
 @dataclass
@@ -121,7 +198,6 @@ class SileroVADStage:
         self.sample_rate = sample_rate
 
         self._model: Any = None
-        self._torch: Any = None
         # Carry-over leftover at every frame boundary so a Silero
         # window is never split across two frames.
         self._tail = np.zeros(0, dtype=np.float32)
@@ -146,13 +222,7 @@ class SileroVADStage:
         """
         if self._model is not None:
             return
-        import torch  # type: ignore
-        from silero_vad import load_silero_vad  # type: ignore
-
-        self._torch = torch
-        # The ONNX graph, not TorchScript: torch 2.16 has no torch.jit.load,
-        # and the two score a window within 1e-7 of each other.
-        self._model = load_silero_vad(onnx=True)
+        self._model = SileroOnnx()
 
     # ----- public coroutine ----------------------------------------------
 
@@ -269,9 +339,7 @@ class SileroVADStage:
 
     def _score_window(self, window: NDArray[np.float32]) -> float:
         """Run one Silero forward pass on a 512-sample window."""
-        assert self._torch is not None
-        with self._torch.no_grad():
-            return float(self._model(self._torch.from_numpy(window), self.sample_rate).item())
+        return self._model(window)
 
     def _emit_run(self, run: _Run, end_t: int) -> VoicedSegment | None:
         """Materialise a finished voiced run into a :class:`VoicedSegment`.

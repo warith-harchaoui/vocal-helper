@@ -31,44 +31,6 @@ SR = 16_000
 # ---------------------------------------------------------------------------
 
 
-class _FakeTorch:
-    """Minimal stand-in for the ``torch`` handle the stage caches.
-
-    The stage only touches three things on its torch handle: ``no_grad`` as a
-    context manager and ``from_numpy`` to wrap the window. We hand back the raw
-    numpy window so the fake model can read its marker sample directly.
-    """
-
-    class _NoGrad:
-        """No-op context manager mirroring ``torch.no_grad()``."""
-
-        def __enter__(self) -> None:
-            return None
-
-        def __exit__(self, *exc: object) -> bool:
-            return False
-
-    def no_grad(self) -> _NoGrad:
-        """Return the no-op context manager."""
-        return self._NoGrad()
-
-    @staticmethod
-    def from_numpy(window: np.ndarray) -> np.ndarray:
-        """Identity wrap — the fake model reads the numpy array verbatim."""
-        return window
-
-
-class _Scored:
-    """Wraps a float so ``.item()`` mirrors a real torch scalar."""
-
-    def __init__(self, value: float) -> None:
-        self._value = value
-
-    def item(self) -> float:
-        """Return the scripted score as a Python float."""
-        return self._value
-
-
 class _FakeSilero:
     """Deterministic scorer: a window is voiced iff its first sample is high.
 
@@ -80,20 +42,19 @@ class _FakeSilero:
     def __init__(self, threshold_marker: float = 0.5) -> None:
         self._marker = threshold_marker
 
-    def __call__(self, window: np.ndarray, sample_rate: int) -> _Scored:
+    def __call__(self, window: np.ndarray) -> float:
         """Score 1.0 for a voiced-marked window, 0.0 for a silent one."""
         # First sample is the marker: >= 0.5 means "this window is voiced".
-        return _Scored(1.0 if float(window[0]) >= self._marker else 0.0)
+        return 1.0 if float(window[0]) >= self._marker else 0.0
 
 
 def _wire_fakes(stage: SileroVADStage) -> SileroVADStage:
-    """Inject the fake model + torch so ``_ensure_model`` is a no-op.
+    """Inject the fake model so ``_ensure_model`` is a no-op.
 
     Pre-populating ``_model`` short-circuits the lazy loader (it returns early
     when a model is already set), so no ONNX download is ever attempted.
     """
     stage._model = _FakeSilero()
-    stage._torch = _FakeTorch()
     return stage
 
 

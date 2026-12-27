@@ -8,6 +8,16 @@ names exported from `vocal_helper.__all__` plus the documented CLI flags.
 
 ## [Unreleased]
 
+### Changed
+
+- **The base install is torch-free, as the README said.** `silero-vad` is no longer a dependency: it required torch and torchaudio (about 550 MB, twenty minutes on the DX review's machine) for a model this package only ran through onnxruntime. Its ONNX graph ships in `vocal_helper/data/` under its own MIT licence; `vocal_helper.vad.SileroOnnx` scores it exactly as silero-vad's own wrapper did, window for window.
+- **`*-mcp --help` without its extra** prints one line saying what to install instead of a traceback.
+- Requires os-helper 4.3.0 (shared console fix) and best-engine-ai-helper 1.14.2 (the first without the `mcp<2` pin that fastmcp 4 cannot satisfy).
+
+### Fixed
+
+- **`llm.brief.yaml` ships in the wheel.** Tracked in git but missing from `package-data`, it was absent from every PyPI install, so `resolve_engine()` failed for the analyst, the EOT classifier and every `--llm` option.
+
 ## [5.1.2] - 2026-12-21
 
 ### Fixed

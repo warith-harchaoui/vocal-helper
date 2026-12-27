@@ -33,7 +33,6 @@ click>=8.1,<9
 # --- Core runtime ---------------------------------------------------------
 numpy>=1.24
 scipy>=1.15
-silero-vad>=5.1
 pywhispercpp>=1.5
 # A diarizer is core, not an extra: this package exists for "transcription AND
 # diarization", and a bare install used to do only the first half. sherpa-onnx is

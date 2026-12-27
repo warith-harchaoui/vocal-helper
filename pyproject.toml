@@ -67,7 +67,9 @@ dependencies = [
     "audio-helper>=2.0.0,<3",
     "numpy>=1.24",
     "scipy>=1.15",
-    "silero-vad>=5.1",
+    # No silero-vad: it requires torch + torchaudio (550 MB) for a model run
+    # through onnxruntime only. The ONNX graph ships in vocal_helper/data/ under
+    # its own MIT licence, scored by vocal_helper.vad.SileroOnnx.
     # >=1.5 ships prebuilt wheels for macOS arm64, Linux x86_64/aarch64
     # (manylinux + musllinux) and Windows across cp39–cp314, so a plain
     # ``pip install`` needs no C/C++ toolchain on any common platform.
@@ -253,7 +255,7 @@ exclude = ["tests*", "assets*", "examples*", "studies*", "doc*"]
 # inside vocal_helper/ is necessary, declaring it here is what ships it.
 # llm.brief.yaml too: without it every PyPI install failed resolve_engine()
 # (analyst, EOT, --llm), and the error told the user to "commit" the file.
-"vocal_helper" = ["py.typed", "llm.brief.yaml", "locales/*/LC_MESSAGES/*.po", "locales/*/LC_MESSAGES/*.mo"]
+"vocal_helper" = ["py.typed", "llm.brief.yaml", "data/silero_vad.onnx", "data/LICENSE-silero-vad", "locales/*/LC_MESSAGES/*.po", "locales/*/LC_MESSAGES/*.mo"]
 
 [tool.pytest.ini_options]
 markers = [
