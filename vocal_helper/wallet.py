@@ -142,10 +142,10 @@ def wallet_disabled() -> bool:
 
 
 @functools.lru_cache(maxsize=256)
-def _content_sha256(path: str, size: int, mtime: int) -> str:
+def _content_sha256(path: str, size: int, _mtime: int) -> str:
     """SHA-256 of a file's bytes, memoised per process.
 
-    ``size`` and ``mtime`` are arguments **only** so a rewritten file invalidates
+    ``size`` and ``_mtime`` are arguments **only** so a rewritten file invalidates
     the in-process memo. They never reach the digest, so they cannot leak into the
     ledger key.
 
@@ -155,7 +155,7 @@ def _content_sha256(path: str, size: int, mtime: int) -> str:
         File to hash.
     size : int
         Byte size, for memo invalidation only.
-    mtime : int
+    _mtime : int
         Modification time, for memo invalidation only.
 
     Returns
