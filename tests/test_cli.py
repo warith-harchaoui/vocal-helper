@@ -300,7 +300,7 @@ def test_short_help_and_version_flags() -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_router_backend_resolution() -> None:
+def test_router_backend_resolution(monkeypatch: pytest.MonkeyPatch) -> None:
     """The router resolves ``auto`` for a live stream and honours explicit backends.
 
     Exercises both branches of ``_route_backend``: a live stream with ``auto``
@@ -309,8 +309,12 @@ def test_router_backend_resolution() -> None:
     backend passes through verbatim with no note (an operator override must not
     be second-guessed).
     """
+    from vocal_helper import cli as cli_mod
     from vocal_helper.cli import _route_backend
 
+    # The router only proposes installed backends; CI has no NeMo.
+    monkeypatch.setattr(cli_mod, "_offline_nemo_available", lambda: True)
+    monkeypatch.setattr(cli_mod, "_offline_pyannote_available", lambda: True)
     backend, note = _route_backend(requested_backend="auto", live=True, duration_s=None)
     assert backend == "nemo"
     assert note and "RTF" in note  # speed axis surfaced alongside quality
