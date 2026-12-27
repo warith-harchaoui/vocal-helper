@@ -5,7 +5,7 @@ Adapter that exposes the FastAPI app defined in :mod:`vocal_helper.api`
 as MCP tools so any MCP-aware host (agent runtimes, IDE
 integrations, custom shells) can call ``transcribe`` / ``pipeline`` as
 first-class tools. Uses :mod:`fastmcp`
-(https://github.com/tadata-org/fastmcp) — one line wraps the whole
+(https://github.com/PrefectHQ/fastmcp) — one line wraps the whole
 existing HTTP surface, so we never duplicate the route definitions.
 
 Install the extra to pull in ``fastmcp``::

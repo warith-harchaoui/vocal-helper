@@ -11,12 +11,16 @@ names exported from `vocal_helper.__all__` plus the documented CLI flags.
 ### Changed
 
 - **The base install is torch-free, as the README said.** `silero-vad` is no longer a dependency: it required torch and torchaudio (about 550 MB, twenty minutes on the DX review's machine) for a model this package only ran through onnxruntime. Its ONNX graph ships in `vocal_helper/data/` under its own MIT licence; `vocal_helper.vad.SileroOnnx` scores it exactly as silero-vad's own wrapper did, window for window.
-- **`*-mcp --help` without its extra** prints one line saying what to install instead of a traceback.
 - Requires os-helper 4.3.0 (shared console fix) and best-engine-ai-helper 1.14.2 (the first without the `mcp<2` pin that fastmcp 4 cannot satisfy).
+- **The first `transcribe` announces its download.** A WARNING line names the whisper model and the folder it lands in, once. The developer-experience (DX) review of 2026-12-26 watched the first run sit silent for seven minutes.
+- **The quick start runs on a real sample.** It fetches `example.mp3` from deraison.ai, a minute of a badly recorded JFK speech, instead of `clip.wav` and `meeting.wav`, which nobody had. The quick start no longer copies `settings.yaml.example`, whose diarization-engines URL is already the default.
+- **os-helper's `Catalog.render_page` draws the GUI page.** `render_gui` delegates to it. The page is identical to the byte, in French, in English and in an unknown language.
+- **The MCP (Model Context Protocol) surface runs on FastMCP.** Installing the `[mcp]` extra now pulls `fastmcp` in place of `fastapi-mcp`, which broke at import on version 2 of the `mcp` library. Python 3.11 and later get fastmcp 4, built on `mcp` 2.x, while Python 3.10 gets fastmcp 3, which stays on `mcp` 1.x. Every HTTP route is published as a tool at the same `/mcp` path, as before.
 
 ### Fixed
 
 - **`llm.brief.yaml` ships in the wheel.** Tracked in git but missing from `package-data`, it was absent from every PyPI install, so `resolve_engine()` failed for the analyst, the EOT classifier and every `--llm` option.
+- **`vocal-helper-mcp` without its extra prints one line.** A missing extra ended in a traceback that buried the install command. The command, `--help` included, now prints that command (`pip install 'vocal-helper[api,mcp]'`) on one line and exits 1. A library import of the module raises `ImportError` as before.
 
 ## [5.1.2] - 2026-12-21
 
