@@ -189,6 +189,7 @@ citation, so a choice is never a black box.
 ```python
 import vocal_helper as voh
 
+# With the nemo extra installed:
 plan = voh.select_diarization(live=False, duration_s=45.0, max_speakers=3)
 print(plan.backend, plan.expected_der, plan.expected_rtf)  # nemo 0.142 0.051, short, ≤4 speakers
 print(voh.select_diarization(live=False, duration_s=1800.0).backend)  # 'pyannote', long form

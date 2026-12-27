@@ -61,8 +61,13 @@ def test_router_der_rtf_are_physically_plausible() -> None:
         assert rtf > 0.0, f"{mode}/{backend} RTF {rtf} must be positive"
 
 
-def test_router_scenarios_surface_quality_and_speed() -> None:
+def test_router_scenarios_surface_quality_and_speed(monkeypatch: pytest.MonkeyPatch) -> None:
     """Each routed scenario reports the DER + RTF that back its decision."""
+    # The router probes the install when given no probe; these scenarios are the
+    # full-install answers, so every backend reads as installed.
+    import vocal_helper.diar as diar
+
+    monkeypatch.setattr(diar, "_installed", lambda backend: True)
     # Short offline → nemo, with its study numbers attached (quality + speed are
     # first-class, not a bare backend name).
     short = select_diarization(live=False, duration_s=45.0, max_speakers=2)

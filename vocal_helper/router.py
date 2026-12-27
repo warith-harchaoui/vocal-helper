@@ -117,6 +117,7 @@ analyst is Gemma via Ollama. Language is *discovered*, never routed to a default
 Usage example
 -------------
 >>> from vocal_helper.router import select_diarization
+>>> # on an install with the nemo and pyannote extras
 >>> plan = select_diarization(live=False, duration_s=45.0, max_speakers=3)
 >>> plan.backend, plan.expected_der, plan.expected_rtf
 ('nemo', 0.142, 0.051)
@@ -204,6 +205,18 @@ class BackendPlan:
         return self.reason
 
 
+def _backend_installed(backend: str) -> bool:
+    """Whether ``backend`` can run here, by the probe ``backend="auto"`` reads.
+
+    Imported at call time: this module stays free of numpy and of the stages at
+    import, and a test that fakes :func:`vocal_helper.diar._installed` reaches
+    the router through the same seam.
+    """
+    from vocal_helper import diar
+
+    return diar._installed(backend)
+
+
 def _plan(
     mode: str, backend: str, reason: str, *, sherpa_num_clusters: int | None = None
 ) -> BackendPlan:
@@ -244,8 +257,8 @@ def select_diarization(
     max_speakers: int | None = None,
     num_speakers: int | None = None,
     torch_free: bool = False,
-    pyannote_available: bool = True,
-    nemo_available: bool = True,
+    pyannote_available: bool | None = None,
+    nemo_available: bool | None = None,
     nemotron_available: bool = False,
 ) -> BackendPlan:
     """Route to the diarization backend that the experiments justify.
@@ -279,16 +292,19 @@ def select_diarization(
     torch_free : bool, optional
         ``True`` when the deployment cannot install PyTorch — routes to the
         ``sherpa`` onnxruntime backend regardless of length. Default ``False``.
-    pyannote_available : bool, optional
+    pyannote_available : bool or None, optional
         Whether the pyannote backend can actually run (extra installed + bundle
         present). When a rule would pick ``pyannote`` but it is unavailable, the
         router falls back rather than choosing an unrunnable backend. Default
-        ``True``.
-    nemo_available : bool, optional
-        Whether the NeMo Sortformer backend can actually run (the ``nemo`` extra
-        is importable). When the short/dense rule would pick ``nemo`` but it is
-        not installed, the router falls through to the robust ``pyannote`` branch
-        rather than emitting an unrunnable backend. Default ``True``.
+        ``None``: the router probes the install with the same check as
+        :func:`vocal_helper.diar.resolve_backend`.
+    nemo_available : bool or None, optional
+        Whether the NeMo backend can actually run (the ``nemo`` extra is
+        importable). When the short/dense rule would pick ``nemo`` but it is not
+        installed, the router falls through to the robust ``pyannote`` branch;
+        a live stream falls back to ``sherpa``. Default ``None``: the router
+        probes the install. It used to be ``True``, so a caller that passed no
+        probe got ``"nemo"`` on a machine without NeMo.
     nemotron_available : bool, optional
         Whether the Nemotron 3 ONNX graph is in the diarization-engines bundle.
         When it is, every offline run routes to ``nemotron``: it leads
@@ -305,6 +321,7 @@ def select_diarization(
 
     Examples
     --------
+    >>> # on an install with the nemo and pyannote extras
     >>> select_diarization(live=False, duration_s=45.0, max_speakers=3).backend
     'nemo'
     >>> select_diarization(live=False, duration_s=1800.0).backend
@@ -330,6 +347,13 @@ def select_diarization(
     sherpa is from ADR 0002.
     """
     mode = "online" if live else "offline"
+
+    # A backend the caller did not probe is probed here, so the plan never names
+    # one this install cannot load.
+    if nemo_available is None:
+        nemo_available = _backend_installed("nemo")
+    if pyannote_available is None:
+        pyannote_available = _backend_installed("pyannote")
 
     # 0. OFFLINE, Nemotron present → Nemotron. It used to be reachable only from
     #    the library's ``backend="auto"``, which reads OFFLINE_PREFERENCE, while
@@ -377,6 +401,15 @@ def select_diarization(
     #    length crossover, and the 4-speaker cap is Sortformer/offline-only (the
     #    online path uses TitaNet embeddings, uncapped). refine_on_close (a stage
     #    knob) roughly halves the DER on meetings that over-segment.
+    if live and not nemo_available:
+        # The router's live order is nemo, then sherpa (it never routes a stream
+        # to pyannote); sherpa-onnx is a core dependency, so it is always there.
+        return _plan(
+            "online",
+            "sherpa",
+            "live stream, nemo extra not installed → sherpa (onnxruntime TitaNet; "
+            "streaming = periodic offline re-diarization, ADR 0002)",
+        )
     if live:
         der, rtf = _PROFILE[("online", "nemo")]
         return _plan(

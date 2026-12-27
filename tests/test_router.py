@@ -28,6 +28,19 @@ from vocal_helper.router import (
     select_diarization,
 )
 
+
+@pytest.fixture(autouse=True)
+def _full_install(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every backend reads as installed, so the rule tables hold on a bare CI install.
+
+    The router probes NeMo and pyannote when the caller passes no probe;
+    ``tests/test_router_installed.py`` covers the missing-extra answers.
+    """
+    import vocal_helper.diar as diar
+
+    monkeypatch.setattr(diar, "_installed", lambda backend: True)
+
+
 # ----- offline scenarios ----------------------------------------------------
 
 

@@ -21,6 +21,7 @@ names exported from `vocal_helper.__all__` plus the documented CLI flags.
 
 - **`llm.brief.yaml` ships in the wheel.** Tracked in git but missing from `package-data`, it was absent from every PyPI install, so `resolve_engine()` failed for the analyst, the EOT classifier and every `--llm` option.
 - **`vocal-helper-mcp` without its extra prints one line.** A missing extra ended in a traceback that buried the install command. The command, `--help` included, now prints that command (`pip install 'vocal-helper[api,mcp]'`) on one line and exits 1. A library import of the module raises `ImportError` as before.
+- **`select_diarization` proposes only an installed backend.** Called with no probe arguments, the exported router answered `"nemo"` for a 45 s file on a machine without NeMo, since `nemo_available` and `pyannote_available` defaulted to `True`. With `None`, the new default for both, the router probes the install by the check `backend="auto"` already used. A short file falls back to pyannote, then sherpa; a live stream skips pyannote. The command line and the HTTP surface pass their own probes, so their answers stay the same. A test fakes a machine lacking NeMo: it fails on the old code.
 
 ## [5.1.2] - 2026-12-21
 

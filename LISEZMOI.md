@@ -496,6 +496,7 @@ jamais une boîte noire.
 ```python
 import vocal_helper as voh
 
+# Avec l'extra nemo installé :
 plan = voh.select_diarization(live=False, duration_s=45.0, max_speakers=3)
 print(plan.backend, plan.expected_der, plan.expected_rtf)  # nemo 0.142 0.051, court, ≤4 locuteurs
 print(voh.select_diarization(live=False, duration_s=1800.0).backend)  # 'pyannote', forme longue
