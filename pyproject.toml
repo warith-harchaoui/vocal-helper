@@ -251,7 +251,9 @@ exclude = ["tests*", "assets*", "examples*", "studies*", "doc*"]
 [tool.setuptools.package-data]
 # The GUI's localization catalogue travels with the package: living
 # inside vocal_helper/ is necessary, declaring it here is what ships it.
-"vocal_helper" = ["py.typed", "locales/*/LC_MESSAGES/*.po", "locales/*/LC_MESSAGES/*.mo"]
+# llm.brief.yaml too: without it every PyPI install failed resolve_engine()
+# (analyst, EOT, --llm), and the error told the user to "commit" the file.
+"vocal_helper" = ["py.typed", "llm.brief.yaml", "locales/*/LC_MESSAGES/*.po", "locales/*/LC_MESSAGES/*.mo"]
 
 [tool.pytest.ini_options]
 markers = [
