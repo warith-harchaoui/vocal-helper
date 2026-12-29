@@ -21,11 +21,11 @@
 # --- Suite dependencies (core) --------------------------------------------
 # 4.1.0 apporte osh.unzip_folder, dont le resolveur de moteurs de
 # diarisation se sert pour ouvrir le paquet telecharge.
-os-helper>=4.3.0,<5
-audio-helper>=2.0.0,<3
-best-engine-ai-helper>=1.14.2,<2
+os-helper>=4.3.0
+audio-helper>=2.0.0
+best-engine-ai-helper>=1.14.2
 # The CLI is not an optional surface, so its parser cannot be optional either.
-click>=8.1,<9
+click>=8.1
 # --- Suite dependencies (source extras — install via the extras above) ----
 # capture-helper @ git+https://github.com/warith-harchaoui/capture-helper.git@v0.2.2   # [mic]
 # podcast-helper @ git+https://github.com/warith-harchaoui/podcast-helper.git@v0.3.3   # [stream]

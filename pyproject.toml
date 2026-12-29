@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "vocal-helper"
-version = "5.1.2"
+version = "5.2.0"
 description = "Vocal Helper — async producer/consumer pipeline turning a live PCM stream into diarized, transcribed utterances and (optionally) a rolling LLM summary. Stages: Voice Activity Detection → online speaker diarization (Hungarian-style cosine clustering on backend embeddings) → STT (pywhispercpp turbo) → optional analyst (a local model served via Ollama or vLLM, resolved by best-engine-ai-helper from a committed brief)."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -50,11 +50,11 @@ dependencies = [
     # diarization-engine resolver uses it to open the downloaded bundle. Asking
     # for less would install a version that cannot do it, and the failure would
     # land at first use rather than at install.
-    "os-helper>=4.3.0,<5",
+    "os-helper>=4.3.0",
     # The CLI is the ``vocal-helper`` entry point, not an optional surface, so
     # click cannot be optional either. It used to be an opt-in extra, back when
     # a stdlib-argparse CLI shipped alongside and click was the twin.
-    "click>=8.1,<9",
+    "click>=8.1",
     # best-engine-ai-helper owns the LLM contract: the analyst (llm.py) and EOT
     # (eot.py) stages resolve the committed ``vocal_helper/llm.brief.yaml`` into a
     # machine-specific engine descriptor (via ``beh.ensure``) and route every
@@ -63,8 +63,8 @@ dependencies = [
     # (click/psutil/pyyaml/requests). Core dep, like os-helper, since
     # GemmaAnalystStage is imported unconditionally. Floor 1.14.2: older releases
     # pin mcp<2, which no resolver reconciles with fastmcp 4 (mcp 2.x).
-    "best-engine-ai-helper>=1.14.2,<2",
-    "audio-helper>=2.0.0,<3",
+    "best-engine-ai-helper>=1.14.2",
+    "audio-helper>=2.0.0",
     "numpy>=1.24",
     "scipy>=1.15",
     # No silero-vad: it requires torch + torchaudio (550 MB) for a model run
@@ -108,13 +108,13 @@ dependencies = [
 [project.optional-dependencies]
 # Live microphone input depends on capture-helper's per-OS ffmpeg path.
 mic = [
-    "capture-helper>=1.0.0,<2",
+    "capture-helper>=1.0.0",
 ]
 # URL source — YouTube / Vimeo / Twitch / podcast RSS / direct audio.
 # podcast-helper brings the yt-dlp + ffmpeg streaming chain that feeds
 # sources.from_url ; matches the same PcmFrame shape vocal-helper expects.
 stream = [
-    "podcast-helper>=1.0.0,<2",
+    "podcast-helper>=1.0.0",
 ]
 # THE QUALITY UPGRADE, and the reason it is opt-in. pyannote.audio is the measured
 # best offline diarizer here (error rate 0.122 against sherpa's 0.174, a 30 % relative
@@ -126,8 +126,8 @@ pyannote = [
 ]
 # NeMo Sortformer backend (Apple-Silicon-friendly; heavy install).
 nemo = [
-    "torch>=2.5,<3",
-    "torchaudio>=2.5,<3",
+    "torch>=2.5",
+    "torchaudio>=2.5",
     "nemo-toolkit[asr]>=2.0",
 ]
 # Kept as a NO-OP so `vocal-helper[sherpa]` still resolves: sherpa-onnx became a core
@@ -157,7 +157,7 @@ cloud = [
 # — so no client library (no ``ollama`` package) is needed here; best-engine is
 # already a core dependency and is listed again for intent.
 llm = [
-    "best-engine-ai-helper>=1.14.2,<2",
+    "best-engine-ai-helper>=1.14.2",
 ]
 # Benchmark / ablation scripts under ``studies/`` (excluded from the wheel) call
 # the Ollama Python client — and, on a GPU box, vLLM — directly to compare raw
@@ -176,7 +176,7 @@ api = [
 ]
 # MCP surface via fastmcp — mounts the FastAPI app as MCP tools so any
 # MCP-aware host can call ``transcribe`` / ``pipeline`` locally.
-mcp = ["fastmcp>=3.4,<4; python_version < '3.11'", "fastmcp>=4.0,<5; python_version >= '3.11'"]
+mcp = ["fastmcp>=3.4; python_version < '3.11'", "fastmcp>=4.0; python_version >= '3.11'"]
 # Independent language-ID cross-check (SpeechBrain VoxLingua107) used by
 # vocal_helper.lid.cross_check_regions — a second audio classifier that
 # shares nothing with whisper but the signal.
@@ -227,8 +227,8 @@ dev = [
     "jiwer>=3",
     # tests/test_every_command_answers_help.py imports the MCP entry point; without
     # this it skips, and CI never proves that vocal-helper-mcp --help returns.
-    "fastmcp>=3.4,<4; python_version < '3.11'",
-    "fastmcp>=4.0,<5; python_version >= '3.11'",
+    "fastmcp>=3.4; python_version < '3.11'",
+    "fastmcp>=4.0; python_version >= '3.11'",
 ]
 
 [project.urls]
