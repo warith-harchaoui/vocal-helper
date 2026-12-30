@@ -63,3 +63,6 @@ claude-skill.md
 vocal_helper/llm.engine.yaml
 
 # Generated landscape/positioning CSVs (rebuilt from LANDSCAPE.md / PAYSAGE.md)
+
+# unllm review sessions (local working state)
+.unllm/
