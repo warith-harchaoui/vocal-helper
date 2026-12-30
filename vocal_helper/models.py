@@ -21,14 +21,13 @@ gets ``None`` and is expected to degrade gracefully — e.g. ``diar._SherpaEmbed
 falls back to raising a clear "provide a model_path" error, and the existing
 env-override / diarization-engines-bundle resolution keeps working untouched.
 
-Everything is logged through ``os_helper`` (``osh.info/warning``); files land
+Everything is logged through the module logger (``logging.getLogger``); files land
 under ``~/.cache/ai-helpers/models/`` (override with ``VOCAL_HELPER_MODEL_DIR``)
 — the same shared cache directory the sibling helpers use.
 """
 
 from __future__ import annotations
 
-import hashlib
 import logging
 import os
 from dataclasses import dataclass, field
@@ -136,11 +135,7 @@ def _verify(path: str, sha256: str) -> bool:
     """Return True if ``path`` matches ``sha256`` (or no digest was pinned)."""
     if not sha256:
         return True
-    h = hashlib.sha256()
-    with open(path, "rb") as fh:
-        for block in iter(lambda: fh.read(1 << 20), b""):
-            h.update(block)
-    ok = h.hexdigest() == sha256
+    ok = osh.sha256_file(path) == sha256
     if not ok:
         logger.warning(f"models: checksum mismatch for {os.path.basename(path)}")
     return ok

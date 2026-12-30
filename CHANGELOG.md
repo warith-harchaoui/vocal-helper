@@ -8,6 +8,11 @@ names exported from `vocal_helper.__all__` plus the documented CLI flags.
 
 ## [Unreleased]
 
+### Changed
+
+- **The hardware probe reads the machine.** Under Rosetta, Python reports `x86_64`, so a translated interpreter took an Apple Silicon Mac for an Intel one. os-helper's `apple_silicon()` reads the kernel flag instead. Off macOS, whisper.cpp now gets one thread per physical core, where it used to get half the logical cores.
+- **os-helper 5.1.0 is the floor.** File digests, temporary files and the request folder now come from it. The digests stay SHA-256, so wallet ledger keys and pinned model checksums still match. The command line and the MCP server send warnings to stderr through one handler, which leaves stdout to the transcript alone.
+
 ## [5.2.0] - 2026-12-29
 
 ### Changed

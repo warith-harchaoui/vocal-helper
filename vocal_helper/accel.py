@@ -73,6 +73,8 @@ import platform
 import subprocess
 from dataclasses import dataclass, field
 
+import os_helper as osh
+
 __all__ = [
     "ACCELERATORS",
     "AccelPlan",
@@ -154,7 +156,7 @@ def _performance_threads(apple_silicon: bool) -> int:
         fast = _sysctl("hw.perflevel0.physicalcpu")
         if fast:
             return max(1, min(16, fast))
-    physical = _sysctl("hw.physicalcpu")
+    physical = osh.cpu_count_physical()
     if physical:
         return max(1, min(16, physical))
     return max(1, min(16, (os.cpu_count() or 2) // 2))
@@ -213,7 +215,8 @@ def probe() -> Hardware:
     """
     system = platform.system()
     machine = platform.machine()
-    apple_silicon = system == "Darwin" and machine in ("arm64", "aarch64")
+    # Read from the hardware: a Python running under Rosetta reports x86_64.
+    apple_silicon = osh.apple_silicon()
     return Hardware(
         system=system,
         machine=machine,

@@ -120,9 +120,7 @@ def resolve_model() -> Path:
     import os_helper as osh
 
     logger.info("téléchargement de %s (475 Mo, une fois)", url)
-    # Le contrôle préalable d'os-helper est un HEAD sans suivi de redirection : il
-    # prend la redirection 302 des versions GitHub pour une adresse morte.
-    osh.download_file(url, str(archive), check_url=False)
+    osh.download_file(url, str(archive))
     with tarfile.open(archive, "r:bz2") as tar:
         members = [m for m in tar.getmembers() if Path(m.name).name in MODEL_FILES]
         if hasattr(tarfile, "data_filter"):
@@ -138,13 +136,9 @@ def resolve_model() -> Path:
 
 
 def _sha256(path: Path) -> str:
-    import hashlib
+    import os_helper as osh
 
-    h = hashlib.sha256()
-    with path.open("rb") as f:
-        for block in iter(lambda: f.read(1 << 20), b""):
-            h.update(block)
-    return h.hexdigest()
+    return osh.sha256_file(str(path))
 
 
 def tokens_to_words(tokens: list[str], starts: list[float], end_s: float) -> list[Word]:

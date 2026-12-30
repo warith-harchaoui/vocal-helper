@@ -19,9 +19,9 @@
 # All suite pins are kept in lock-step with their newest release tags.
 
 # --- Suite dependencies (core) --------------------------------------------
-# 4.1.0 apporte osh.unzip_folder, dont le resolveur de moteurs de
-# diarisation se sert pour ouvrir le paquet telecharge.
-os-helper>=4.3.0
+# 5.1.0 apporte osh.apple_silicon, dont la sonde materielle se sert pour
+# reconnaitre Apple Silicon sous Rosetta.
+os-helper>=5.1.0
 audio-helper>=2.0.0
 best-engine-ai-helper>=1.14.2
 # The CLI is not an optional surface, so its parser cannot be optional either.

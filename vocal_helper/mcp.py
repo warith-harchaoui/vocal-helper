@@ -105,8 +105,13 @@ def main(argv: list[str] | None = None) -> None:
     @click.option("--port", envvar="VOCAL_HELPER_PORT", default=8000, type=int, show_default=True)
     def serve(host: str, port: int) -> None:
         """Serve the vocal-helper HTTP API with its MCP endpoint."""
+        import logging
+
+        import os_helper as osh
         import uvicorn
 
+        # Warnings and errors reach stderr through one handler.
+        osh.init_logging(level=logging.WARNING, stdout=False)
         # Single worker keeps whisper.cpp + pyannote model instances in a
         # shared process (no reload storms across workers).
         uvicorn.run(app, host=host, port=port, workers=1)

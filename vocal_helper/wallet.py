@@ -65,10 +65,11 @@ Usage example
 from __future__ import annotations
 
 import functools
-import hashlib
 import inspect
 import os
 from pathlib import Path
+
+import os_helper as osh
 
 from vocal_helper._settings import load_settings
 
@@ -163,11 +164,7 @@ def _content_sha256(path: str, size: int, _mtime: int) -> str:
     str
         Hexadecimal digest.
     """
-    digest = hashlib.sha256()
-    with open(path, "rb") as fh:
-        for chunk in iter(lambda: fh.read(1 << 20), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
+    return osh.sha256_file(path)
 
 
 def audio_fingerprint(path: str) -> str:

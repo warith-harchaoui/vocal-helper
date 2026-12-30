@@ -41,6 +41,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import sys
 from collections.abc import AsyncIterator, Callable, Mapping
 from pathlib import Path
@@ -811,6 +812,9 @@ def main() -> None:
     passes through untouched.
     """
     osh.console_never_refuses_a_character()
+    # Warnings and errors go to stderr: stdout carries the transcript or the
+    # JSON alone. ``live_stream`` follows a stream swapped after this call.
+    osh.init_logging(level=logging.WARNING, stdout=False, live_stream=True)
     try:
         cli()
     except Exception as err:  # noqa: BLE001 — last resort: see docstring

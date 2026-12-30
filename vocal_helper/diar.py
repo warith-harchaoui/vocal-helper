@@ -2384,15 +2384,15 @@ class _NemoSortformerDiar:
             RTTM output.
         """
         # Sortformer accepts a path or a tensor ; we use a per-call
-        # temp WAV to keep the dependency surface small.
-        import tempfile
-
+        # temp WAV to keep the dependency surface small. A temp *name*, not
+        # an open file: Windows cannot reopen an open temp file by name.
+        import os_helper as osh
         import scipy.io.wavfile as _wav  # 16-bit PCM WAV, no soundfile
 
-        with tempfile.NamedTemporaryFile(suffix=".wav", delete=True) as tmp:
+        with osh.temporary_filename(suffix=".wav", mode="wb") as tmp:
             pcm16 = (np.clip(pcm, -1.0, 1.0) * 32767.0).astype(np.int16)
-            _wav.write(tmp.name, sr, pcm16)
-            preds = self._model.diarize(audio=tmp.name, batch_size=1)
+            _wav.write(tmp, sr, pcm16)
+            preds = self._model.diarize(audio=tmp, batch_size=1)
         return _parse_sortformer_segments(preds[0])
 
 

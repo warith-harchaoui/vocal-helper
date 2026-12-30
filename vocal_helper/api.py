@@ -48,9 +48,10 @@ from __future__ import annotations
 
 import asyncio
 import shutil
-import tempfile
 from pathlib import Path
 from typing import TYPE_CHECKING
+
+import os_helper as osh
 
 # ``numpy`` is imported lazily inside the request path (it is a heavy import
 # and the meta / health endpoints never touch it). Under ``TYPE_CHECKING``
@@ -165,7 +166,7 @@ def _cleanup(*paths: Path | str) -> None:
 
 def _new_tmpdir() -> Path:
     """Create a request-scoped temp directory under the system temp root."""
-    return Path(tempfile.mkdtemp(prefix="vocal-helper-"))
+    return Path(osh.make_temporary_directory(prefix="vocal-helper-"))
 
 
 def _load_pcm_mono_16k(path: Path) -> tuple[NDArray[np.float32], int]:
