@@ -8,15 +8,12 @@ names exported from `vocal_helper.__all__` plus the documented CLI flags.
 
 ## [Unreleased]
 
+## [5.2.0] - 2026-12-31
+
 ### Changed
 
 - **The hardware probe reads the machine.** Under Rosetta, Python reports `x86_64`, so a translated interpreter took an Apple Silicon Mac for an Intel one. os-helper's `apple_silicon()` reads the kernel flag instead. Off macOS, whisper.cpp now gets one thread per physical core, where it used to get half the logical cores.
 - **os-helper 5.1.0 is the floor.** File digests, temporary files and the request folder now come from it. The digests stay SHA-256, so wallet ledger keys and pinned model checksums still match. The command line and the MCP server send warnings to stderr through one handler, which leaves stdout to the transcript alone.
-
-## [5.2.0] - 2026-12-29
-
-### Changed
-
 - **Dependencies keep a floor only.** No requirement has an upper bound any more (`os-helper>=4.3.0` instead of `os-helper>=4.3.0,<5`). A cap published on PyPI stays frozen there, so each major of a sibling forced a release of this package before the two would install together.
 - **The base install is torch-free, as the README said.** `silero-vad` is no longer a dependency: it required torch and torchaudio (about 550 MB, twenty minutes on the DX review's machine) for a model this package only ran through onnxruntime. Its ONNX graph ships in `vocal_helper/data/` under its own MIT licence; `vocal_helper.vad.SileroOnnx` scores it exactly as silero-vad's own wrapper did, window for window.
 - Requires os-helper 4.3.0 (shared console fix) and best-engine-ai-helper 1.14.2 (the first without the `mcp<2` pin that fastmcp 4 cannot satisfy).
